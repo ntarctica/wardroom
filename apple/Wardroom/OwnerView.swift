@@ -56,6 +56,7 @@ struct OwnerView: View {
 struct BriefingList: View {
   @Environment(AppModel.self) private var model
   let selection: Binding<String?>?
+  @State private var showingPeople = false
 
   private var store: BriefingStore { model.briefing }
 
@@ -63,6 +64,21 @@ struct BriefingList: View {
     content
       .navigationTitle("Briefing")
       .settingsToolbar()
+      .toolbar {
+        if model.session.connection.managesPeople {
+          ToolbarItem(placement: .primaryAction) {
+            Button {
+              showingPeople = true
+            } label: {
+              Label("People", systemImage: "person.2")
+            }
+          }
+        }
+      }
+      .sheet(isPresented: $showingPeople) {
+        NavigationStack { PeopleView() }
+          .sheetFrame()
+      }
       .safeAreaInset(edge: .top) {
         if store.briefing != nil, let message = store.errorMessage {
           ErrorBanner(message: message)

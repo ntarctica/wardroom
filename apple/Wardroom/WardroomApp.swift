@@ -17,7 +17,7 @@ struct WardroomApp: App {
       Settings {
         SettingsView()
           .environment(model)
-          .frame(width: 420)
+          .frame(width: 480)
       }
 
       MenuBarExtra {

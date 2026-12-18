@@ -23,7 +23,7 @@ import Testing
 
   @Test func missingSchemeIsHttpsExceptForLoopback() {
     #expect(parse("w.example.dev")?.url.absoluteString == "https://w.example.dev")
-    #expect(parse("localhost:8787")?.url.absoluteString == "http://localhost:8787")
+    #expect(parse("  localhost:8787 ")?.url.absoluteString == "http://localhost:8787")
   }
 
   @Test(arguments: ["http://w.example.dev", "http://192.168.1.5:8787", "http://localhost.example.dev"])
