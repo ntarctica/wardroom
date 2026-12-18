@@ -1,4 +1,5 @@
 import type { JsonObject } from './json.ts';
+import { migrate } from './schema.ts';
 
 export type Kind = 'ask' | 'tell' | 'update' | 'proposal';
 export type Risk = 'low' | 'high';
@@ -25,42 +26,6 @@ export interface IdeaRecord {
   /** 2 when a citing proposal is approved, 1 when one is not declined, else 0. */
   rank: number;
 }
-
-// seq orders rows by insertion; times alone cannot, since many rows share a millisecond.
-const SCHEMA = [
-  `CREATE TABLE IF NOT EXISTS items (
-    seq INTEGER PRIMARY KEY,
-    id TEXT NOT NULL UNIQUE,
-    kind TEXT NOT NULL,
-    project TEXT NOT NULL,
-    agent TEXT NOT NULL,
-    risk TEXT NOT NULL,
-    state TEXT NOT NULL,
-    body TEXT NOT NULL,
-    feedback TEXT NOT NULL,
-    created_at TEXT NOT NULL,
-    updated_at TEXT NOT NULL
-  )`,
-  'CREATE INDEX IF NOT EXISTS items_kind ON items (kind, seq)',
-  `CREATE TABLE IF NOT EXISTS ideas (
-    seq INTEGER PRIMARY KEY,
-    id TEXT NOT NULL UNIQUE,
-    text TEXT NOT NULL,
-    created_at TEXT NOT NULL
-  )`,
-  `CREATE TABLE IF NOT EXISTS proposal_ideas (
-    proposal_id TEXT NOT NULL,
-    idea_id TEXT NOT NULL,
-    PRIMARY KEY (proposal_id, idea_id)
-  )`,
-  'CREATE INDEX IF NOT EXISTS proposal_ideas_idea ON proposal_ideas (idea_id)',
-  `CREATE TABLE IF NOT EXISTS retries (
-    tool TEXT NOT NULL,
-    key TEXT NOT NULL,
-    result TEXT NOT NULL,
-    PRIMARY KEY (tool, key)
-  )`,
-];
 
 type Row = Record<string, SqlStorageValue>;
 
@@ -103,7 +68,11 @@ export class Db {
   constructor(storage: DurableObjectStorage) {
     this.#storage = storage;
     this.#sql = storage.sql;
-    for (const statement of SCHEMA) this.#sql.exec(statement);
+    migrate(storage);
+  }
+
+  get sql(): SqlStorage {
+    return this.#sql;
   }
 
   transaction<T>(fn: () => T): T {
@@ -176,8 +145,15 @@ export class Db {
     }
   }
 
-  insertIdea(id: string, text: string, createdAt: string): void {
-    this.#sql.exec('INSERT INTO ideas (id, text, created_at) VALUES (?, ?, ?)', id, text, createdAt);
+  /** `authorId` is the adding person's id when hosted, null when local. */
+  insertIdea(id: string, text: string, createdAt: string, authorId: string | null): void {
+    this.#sql.exec(
+      'INSERT INTO ideas (id, text, created_at, author_id) VALUES (?, ?, ?, ?)',
+      id,
+      text,
+      createdAt,
+      authorId,
+    );
   }
 
   idea(id: string): IdeaRecord | undefined {
@@ -191,17 +167,31 @@ export class Db {
     return this.#sql.exec(`${IDEA_SELECT} WHERE i.seq > ? ORDER BY i.seq ${order}`, afterSeq).toArray().map(toIdea);
   }
 
+  /** Ideas one person added, newest first. */
+  ideasBy(authorId: string): IdeaRecord[] {
+    return this.#sql.exec(`${IDEA_SELECT} WHERE i.author_id = ? ORDER BY i.seq DESC`, authorId).toArray().map(toIdea);
+  }
+
   lastIdeaSeq(): number {
     return Number(this.#sql.exec('SELECT COALESCE(MAX(seq), 0) AS n FROM ideas').one().n);
   }
 
-  retry(tool: string, key: string): JsonObject | undefined {
-    const rows = this.#sql.exec('SELECT result FROM retries WHERE tool = ? AND key = ?', tool, key).toArray();
+  /** A stored result for a retry key; `scope` is the agent key id when hosted and '' when local. */
+  retry(scope: string, tool: string, key: string): JsonObject | undefined {
+    const rows = this.#sql
+      .exec('SELECT result FROM retries WHERE scope = ? AND tool = ? AND key = ?', scope, tool, key)
+      .toArray();
     return rows[0] ? JSON.parse(String(rows[0].result)) : undefined;
   }
 
-  saveRetry(tool: string, key: string, result: JsonObject): void {
-    this.#sql.exec('INSERT INTO retries (tool, key, result) VALUES (?, ?, ?)', tool, key, JSON.stringify(result));
+  saveRetry(scope: string, tool: string, key: string, result: JsonObject): void {
+    this.#sql.exec(
+      'INSERT INTO retries (scope, tool, key, result) VALUES (?, ?, ?, ?)',
+      scope,
+      tool,
+      key,
+      JSON.stringify(result),
+    );
   }
 }
 

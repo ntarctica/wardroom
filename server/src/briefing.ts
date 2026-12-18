@@ -33,12 +33,14 @@ export function briefing(db: Db): JsonObject {
   };
 }
 
-export function contributor(db: Db): JsonObject {
+/** `authorId` limits the ideas to one contributor's; undefined lists every idea. */
+export function contributor(db: Db, authorId?: string): JsonObject {
+  const ideas = authorId === undefined ? db.ideas(0, true) : db.ideasBy(authorId);
   const questions = db.items(
     "kind = 'ask' AND json_extract(body, '$.to') = 'contributor'",
     "CASE state WHEN 'open' THEN 0 ELSE 1 END, seq ASC",
   );
-  return { ideas: db.ideas(0, true).map(ideaJson), questions: questions.map(itemJson) };
+  return { ideas: ideas.map(ideaJson), questions: questions.map(itemJson) };
 }
 
 /** Every proposal, newest first, with its newest review. */

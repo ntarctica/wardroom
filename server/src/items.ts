@@ -60,29 +60,46 @@ export function load(db: Db, id: string): ItemRecord {
   return record;
 }
 
-function requireKind(record: ItemRecord, kind: Kind): void {
+export function requireKind(record: ItemRecord, kind: Kind): void {
   if (record.kind !== kind)
     throw new Refused(409, 'wrong_kind', `item ${record.id} is a ${record.kind}, not a ${kind}`);
 }
 
-export function answer(db: Db, id: string, body: JsonObject): ItemRecord {
-  const record = load(db, id);
+export function requireOpen(record: ItemRecord): void {
+  if (record.state !== 'open') throw new Refused(409, 'not_open', `ask ${record.id} is ${record.state}`);
+}
+
+export interface AnswerFields {
+  choice: string | null;
+  text: string;
+}
+
+/** The answer checks after the item is loaded: kind, state, then the fields. */
+export function answerFields(record: ItemRecord, body: JsonObject): AnswerFields {
   requireKind(record, 'ask');
-  if (record.state !== 'open') throw new Refused(409, 'not_open', `ask ${id} is ${record.state}`);
+  requireOpen(record);
   const optionIds = (record.body.options as { id: string }[]).map((o) => o.id);
   const choice = body.choice === undefined || body.choice === null ? null : oneOf(body.choice, 'choice', optionIds);
   const t = optionalText(body.text, 'text', 2000);
   check(choice !== null || t !== '', '`choice` or a non-empty `text` is required');
+  return { choice, text: t };
+}
+
+export function applyAnswer(db: Db, record: ItemRecord, fields: AnswerFields): ItemRecord {
   const at = now();
   record.state = 'answered';
-  record.body.answer = { choice, text: t, at };
+  record.body.answer = { choice: fields.choice, text: fields.text, at };
   record.updatedAt = at;
   db.saveItem(record);
   return record;
 }
 
-export function reverse(db: Db, id: string, body: JsonObject): ItemRecord {
-  const record = load(db, id);
+export function answer(db: Db, record: ItemRecord, body: JsonObject): ItemRecord {
+  return applyAnswer(db, record, answerFields(record, body));
+}
+
+export function reverse(db: Db, record: ItemRecord, body: JsonObject): ItemRecord {
+  const id = record.id;
   requireKind(record, 'tell');
   if (record.state !== 'active') throw new Refused(409, 'not_active', `tell ${id} is ${record.state}`);
   const t = optionalText(body.text, 'text', 2000);
@@ -94,8 +111,8 @@ export function reverse(db: Db, id: string, body: JsonObject): ItemRecord {
   return record;
 }
 
-export function review(db: Db, id: string, body: JsonObject): ItemRecord {
-  const record = load(db, id);
+export function review(db: Db, record: ItemRecord, body: JsonObject): ItemRecord {
+  const id = record.id;
   requireKind(record, 'proposal');
   const reviewable = record.state === 'pending' || (record.state === 'changes_requested' && body.action === 'decline');
   if (!reviewable) throw new Refused(409, 'not_pending', `proposal ${id} is ${record.state}`);
@@ -114,8 +131,7 @@ export function review(db: Db, id: string, body: JsonObject): ItemRecord {
   return record;
 }
 
-export function feedback(db: Db, id: string, body: JsonObject): ItemRecord {
-  const record = load(db, id);
+export function feedback(db: Db, record: ItemRecord, body: JsonObject): ItemRecord {
   const mark = oneOf(body.mark, 'mark', MARKS);
   if (!record.feedback.includes(mark)) {
     record.feedback = [...record.feedback, mark];
