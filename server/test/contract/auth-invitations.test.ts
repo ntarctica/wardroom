@@ -17,7 +17,7 @@ import {
 import { expectError, type Json, TIME } from './harness.ts';
 
 const { server, ws } = useWorkspace();
-const LISTED = ['createdAt', 'createdBy', 'expiresAt', 'id', 'kind', 'personId', 'role'];
+const LISTED = ['createdAt', 'createdBy', 'createdByDevice', 'expiresAt', 'id', 'kind', 'personId', 'role'];
 
 async function pending(): Promise<Json[]> {
   return (await ok(server(), '/api/v1/invitations', ws().owner)).invitations;

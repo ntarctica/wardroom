@@ -252,7 +252,7 @@ Each request in hosted mode goes through these checks in order; the first failur
 | `GET /api/v1/people` | owner | | 200 `{people}` |
 | `POST /api/v1/agent-keys` | owner | `{label}` | 201 New agent key |
 | `POST /api/v1/people/{id}/revoke` | owner | `{}` | 200 Person |
-| `POST /api/v1/devices/{id}/revoke` | owner | `{}` | 200 Device |
+| `POST /api/v1/devices/{id}/revoke` | owner | `{}` | 200 Device. Also revokes the agent keys and voids the pending invitations created on that device. |
 | `POST /api/v1/agent-keys/{id}/revoke` | owner | `{}` | 200 Agent key |
 | `GET /api/v1/items/{id}/challenge` | any | | 200 `{nonce, expiresAt}`. See [Signed answers](#signed-answers). |
 
@@ -268,8 +268,8 @@ Shapes:
 - Session: `{token, person, device}`, where `token` is the new device token.
 - Person: `{id, name, role, createdAt, revokedAt}`. `revokedAt` is null while active.
 - Device: `{id, label, createdAt, lastSeenAt, revokedAt}`. `lastSeenAt` is the time of the device's last authenticated request, or null.
-- Agent key: `{id, label, createdAt, lastUsedAt, revokedAt}`. A new agent key adds `key`, the `wda_` key, returned only here.
-- Invitation: `{id, kind, role, personId, createdBy, createdAt, expiresAt}`. A person invitation has `role` and a null `personId`; a device invitation has `personId` and a null `role`. `createdBy` is the creating person's id. A new invitation adds `code` and `link`, returned only here. `link` is `wardroom://join?server=...&code=...`, with the server's origin and the code as query parameters.
+- Agent key: `{id, label, createdByDevice, createdAt, lastUsedAt, revokedAt}`. `createdByDevice` is the id of the device it was created on, or null for keys created before this was recorded. A new agent key adds `key`, the `wda_` key, returned only here.
+- Invitation: `{id, kind, role, personId, createdBy, createdByDevice, createdAt, expiresAt}`. A person invitation has `role` and a null `personId`; a device invitation has `personId` and a null `role`. `createdBy` is the creating person's id. `createdByDevice` is the id of the device it was created on, or null for invitations created before this was recorded. A new invitation adds `code` and `link`, returned only here. `link` is `wardroom://join?server=...&code=...`, with the server's origin and the code as query parameters.
 - `GET /api/v1/people`: every Person, revoked ones included, oldest first, each with `devices` (Device[]) and `agentKeys` (Agent key[]), oldest first.
 
 ### Setup
@@ -288,7 +288,8 @@ Shapes:
 
 ### Revocation
 
-- Revoking a device or agent key makes its credential 401 from then on. Revoking a person also revokes their devices and agent keys, and voids the pending invitations they created and the pending device invitations for them.
+- Revoking a device or agent key makes its credential 401 from then on. Revoking a device also revokes the agent keys created on it and voids the pending invitations created on it; people who already joined with those invitations stay. Revoking a person also revokes their devices and agent keys, and voids the pending invitations they created and the pending device invitations for them.
+- A request whose device, agent key or person is revoked after it was authenticated, for example while its body is still arriving, writes nothing and is 401 `unauthorized`, as in step 3 of the order of checks.
 - Revoking something already revoked returns it unchanged.
 - A revocation that would leave no active device belonging to an active owner is 409 `last_owner`, checked in the same transaction as the revocation.
 

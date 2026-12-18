@@ -116,7 +116,16 @@ const V2 = [
   'ALTER TABLE retries_scoped RENAME TO retries',
 ];
 
-const MIGRATIONS = [V1, V2];
+// Version 3: the device an invitation or agent key was created on, so revoking that device voids or revokes them.
+// Rows created before this version keep null.
+const V3 = [
+  'ALTER TABLE invitations ADD COLUMN created_by_device TEXT',
+  'CREATE INDEX invitations_device ON invitations (created_by_device)',
+  'ALTER TABLE agent_keys ADD COLUMN created_by_device TEXT',
+  'CREATE INDEX agent_keys_device ON agent_keys (created_by_device)',
+];
+
+const MIGRATIONS = [V1, V2, V3];
 
 /** Brings the database up to the newest version. */
 export function migrate(storage: DurableObjectStorage): void {

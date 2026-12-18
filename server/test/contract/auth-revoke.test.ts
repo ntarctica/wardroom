@@ -84,7 +84,14 @@ test('revoking an agent key makes it 401 on /mcp', async () => {
     const listed = (await people(s, owner))[0].agentKeys[0];
     assert.equal((await rpc(s, key, 'ping')).status, 200);
     const body = await revoked(s, owner, 'agent-keys', listed.id);
-    assert.deepEqual(Object.keys(body).sort(), ['createdAt', 'id', 'label', 'lastUsedAt', 'revokedAt']);
+    assert.deepEqual(Object.keys(body).sort(), [
+      'createdAt',
+      'createdByDevice',
+      'id',
+      'label',
+      'lastUsedAt',
+      'revokedAt',
+    ]);
     expectUnauthorized(await rpc(s, key, 'ping'));
   });
 });

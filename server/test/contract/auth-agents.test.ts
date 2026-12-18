@@ -5,7 +5,7 @@ import { agentKey, expectUnauthorized, get, KEY_ID, ok, post, rpc, tool, useWork
 import { askArgs, expectError, type Json, project, proposeArgs, tellArgs, updateArgs } from './harness.ts';
 
 const { server, ws } = useWorkspace();
-const AGENT_KEY_FIELDS = ['createdAt', 'id', 'label', 'lastUsedAt', 'revokedAt'];
+const AGENT_KEY_FIELDS = ['createdAt', 'createdByDevice', 'id', 'label', 'lastUsedAt', 'revokedAt'];
 
 test('an owner creates an agent key and sees the key once', async () => {
   const created = await agentKey(server(), ws().owner, "Claude Code on Sam's Mac");

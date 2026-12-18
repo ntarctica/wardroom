@@ -27,6 +27,8 @@ export interface DeviceRecord {
 export interface AgentKeyRecord {
   id: string;
   personId: string;
+  /** The device it was created on; null for keys created before this was recorded. */
+  createdByDevice: string | null;
   label: string;
   createdAt: string;
   lastUsedAt: string | null;
@@ -39,6 +41,8 @@ export interface InvitationRecord {
   role: Role | null;
   personId: string | null;
   createdBy: string;
+  /** The device it was created on; null for invitations created before this was recorded. */
+  createdByDevice: string | null;
   createdAt: string;
   expiresAt: string;
   usedAt: string | null;
@@ -77,6 +81,7 @@ function toAgentKey(r: Row): AgentKeyRecord {
   return {
     id: String(r.id),
     personId: String(r.person_id),
+    createdByDevice: orNull(r.created_by_device),
     label: String(r.label),
     createdAt: String(r.created_at),
     lastUsedAt: orNull(r.last_used_at),
@@ -91,6 +96,7 @@ function toInvitation(r: Row): InvitationRecord {
     role: orNull(r.role) as Role | null,
     personId: orNull(r.person_id),
     createdBy: String(r.created_by),
+    createdByDevice: orNull(r.created_by_device),
     createdAt: String(r.created_at),
     expiresAt: String(r.expires_at),
     usedAt: orNull(r.used_at),
@@ -107,7 +113,14 @@ export function deviceJson(d: DeviceRecord): JsonObject {
 }
 
 export function agentKeyJson(k: AgentKeyRecord): JsonObject {
-  return { id: k.id, label: k.label, createdAt: k.createdAt, lastUsedAt: k.lastUsedAt, revokedAt: k.revokedAt };
+  return {
+    id: k.id,
+    label: k.label,
+    createdByDevice: k.createdByDevice,
+    createdAt: k.createdAt,
+    lastUsedAt: k.lastUsedAt,
+    revokedAt: k.revokedAt,
+  };
 }
 
 export function invitationJson(i: InvitationRecord): JsonObject {
@@ -117,6 +130,7 @@ export function invitationJson(i: InvitationRecord): JsonObject {
     role: i.role,
     personId: i.personId,
     createdBy: i.createdBy,
+    createdByDevice: i.createdByDevice,
     createdAt: i.createdAt,
     expiresAt: i.expiresAt,
   };
@@ -214,17 +228,26 @@ export function insertDevice(db: Db, personId: string, d: NewDevice, at: string)
   return { id, personId, label: d.label, signingKey: d.signingKey, createdAt: at, lastSeenAt: null, revokedAt: null };
 }
 
-export function insertAgentKey(db: Db, personId: string, label: string, keyHash: string, at: string): AgentKeyRecord {
+export interface NewAgentKey {
+  personId: string;
+  createdByDevice: string;
+  label: string;
+  keyHash: string;
+}
+
+export function insertAgentKey(db: Db, k: NewAgentKey, at: string): AgentKeyRecord {
   const id = newId('key_');
   db.sql.exec(
-    'INSERT INTO agent_keys (id, person_id, label, key_hash, created_at) VALUES (?, ?, ?, ?, ?)',
+    'INSERT INTO agent_keys (id, person_id, created_by_device, label, key_hash, created_at) VALUES (?, ?, ?, ?, ?, ?)',
     id,
-    personId,
-    label,
-    keyHash,
+    k.personId,
+    k.createdByDevice,
+    k.label,
+    k.keyHash,
     at,
   );
-  return { id, personId, label, createdAt: at, lastUsedAt: null, revokedAt: null };
+  const { personId, createdByDevice, label } = k;
+  return { id, personId, createdByDevice, label, createdAt: at, lastUsedAt: null, revokedAt: null };
 }
 
 export type NewInvitation = Omit<InvitationRecord, 'id' | 'usedAt' | 'voidedAt'>;
@@ -232,14 +255,16 @@ export type NewInvitation = Omit<InvitationRecord, 'id' | 'usedAt' | 'voidedAt'>
 export function insertInvitation(db: Db, i: NewInvitation, codeHash: string): InvitationRecord {
   const id = newId('inv_');
   db.sql.exec(
-    `INSERT INTO invitations (id, kind, role, person_id, code_hash, created_by, created_at, expires_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+    `INSERT INTO invitations
+       (id, kind, role, person_id, code_hash, created_by, created_by_device, created_at, expires_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     id,
     i.kind,
     i.role,
     i.personId,
     codeHash,
     i.createdBy,
+    i.createdByDevice,
     i.createdAt,
     i.expiresAt,
   );

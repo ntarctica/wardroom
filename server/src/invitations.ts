@@ -40,6 +40,7 @@ function readInvitation(ctx: RestContext, body: JsonObject): { fields: NewInvita
   const common = {
     kind,
     createdBy: caller(ctx).person.id,
+    createdByDevice: caller(ctx).device.id,
     createdAt: at(ctx),
     expiresAt: iso(ctx.clock + LIFETIME_MS),
   };

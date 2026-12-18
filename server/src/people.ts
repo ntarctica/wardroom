@@ -40,8 +40,9 @@ export function listPeople(ctx: RestContext): Response {
 export async function createAgentKey(ctx: RestContext, body: JsonObject): Promise<Response> {
   const label = text(body.label, 'label', 60);
   const secret = await newSecret(AGENT_KEY_PREFIX);
-  const owner = caller(ctx).person.id;
-  const created = write(ctx, () => insertAgentKey(ctx.db, owner, label, secret.hash, at(ctx)));
+  const { person: owner, device: from } = caller(ctx);
+  const fields = { personId: owner.id, createdByDevice: from.id, label, keyHash: secret.hash };
+  const created = write(ctx, () => insertAgentKey(ctx.db, fields, at(ctx)));
   return json({ ...agentKeyJson(created), key: secret.value }, 201);
 }
 
@@ -62,14 +63,23 @@ function notFound(what: string, id: string): Refused {
   return new Refused(404, 'not_found', `no ${what} ${id}`);
 }
 
+/** Revokes the device and the agent keys created on it, and voids the pending invitations created on it. */
 export function revokeDevice(ctx: RestContext, id: string): Response {
+  const when = at(ctx);
   const revoked = write(ctx, () => {
     const found = device(ctx.db, id);
     if (!found) throw notFound('device', id);
     if (found.revokedAt !== null) return found;
-    ctx.db.sql.exec('UPDATE devices SET revoked_at = ? WHERE id = ?', at(ctx), id);
+    const sql = ctx.db.sql;
+    sql.exec('UPDATE devices SET revoked_at = ? WHERE id = ?', when, id);
+    sql.exec('UPDATE agent_keys SET revoked_at = ? WHERE created_by_device = ? AND revoked_at IS NULL', when, id);
+    sql.exec(
+      'UPDATE invitations SET voided_at = ? WHERE created_by_device = ? AND used_at IS NULL AND voided_at IS NULL',
+      when,
+      id,
+    );
     requireOwnerRemains(ctx.db);
-    return { ...found, revokedAt: at(ctx) };
+    return { ...found, revokedAt: when };
   });
   return json(deviceJson(revoked));
 }
