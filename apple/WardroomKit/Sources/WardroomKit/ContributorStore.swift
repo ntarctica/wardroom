@@ -8,6 +8,8 @@ import Observation
   public private(set) var isLoading = false
   public var errorMessage: String?
   @ObservationIgnored let authenticator: any DeviceAuthenticator
+  /// Signs high-risk answers in hosted mode. Nil in local mode.
+  @ObservationIgnored public var signer: (any AnswerSigner)?
   @ObservationIgnored let pollInterval: Duration
 
   public init(
@@ -16,6 +18,12 @@ import Observation
     self.client = client
     self.authenticator = authenticator
     self.pollInterval = pollInterval
+  }
+
+  /// Forgets everything loaded from the previous server.
+  public func reset() {
+    view = nil
+    errorMessage = nil
   }
 
   public func refresh() async {
@@ -49,7 +57,9 @@ import Observation
   }
 
   public func answer(_ item: Item, choice: String?, text: String) async -> Bool {
-    await finish(await sendAnswer(item, choice: choice, text: text, client: client, authenticator: authenticator))
+    await finish(
+      await sendAnswer(
+        item, choice: choice, text: text, client: client, authenticator: authenticator, signer: signer))
   }
 
   private func finish<T>(_ result: Result<T, ActionFailure>) async -> Bool {

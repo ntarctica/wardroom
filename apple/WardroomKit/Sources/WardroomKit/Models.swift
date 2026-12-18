@@ -243,6 +243,16 @@ public enum ErrorCode: String, TolerantEnum {
   case forbiddenHost = "forbidden_host"
   case forbiddenOrigin = "forbidden_origin"
   case unsupportedMediaType = "unsupported_media_type"
+  case unauthorized
+  case forbiddenRole = "forbidden_role"
+  case invalidCode = "invalid_code"
+  case setupUnavailable = "setup_unavailable"
+  case signatureRequired = "signature_required"
+  case invalidSignature = "invalid_signature"
+  case rateLimited = "rate_limited"
+  case staleChallenge = "stale_challenge"
+  case notHighRisk = "not_high_risk"
+  case lastOwner = "last_owner"
   case unknown
   public static var unknownCase: Self { .unknown }
 }
