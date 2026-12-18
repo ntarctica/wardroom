@@ -1,0 +1,52 @@
+{
+  "id": "itm_0000000000000001",
+  "kind": "proposal",
+  "project": "ideas",
+  "agent": "Claude Code",
+  "risk": "low",
+  "state": "pending",
+  "createdAt": "2026-01-01T00:00:00.000Z",
+  "updatedAt": "2026-01-01T00:00:00.000Z",
+  "feedback": [],
+  "title": "Reminders before bookings",
+  "size": "small",
+  "problem": "People forget their bookings.",
+  "inScope": [
+    {
+      "text": "Remind an hour before.",
+      "ideaIds": [
+        "idea_0000000000000001"
+      ],
+      "addedByAgent": false
+    },
+    {
+      "text": "Snooze for ten minutes.",
+      "ideaIds": [
+        "idea_0000000000000002"
+      ],
+      "addedByAgent": false
+    },
+    {
+      "text": "Settings toggle.",
+      "ideaIds": [],
+      "addedByAgent": true
+    }
+  ],
+  "outOfScope": [],
+  "design": "A scheduled job sends one notification per booking.",
+  "openDecisions": [],
+  "done": "A booking an hour away triggers one notification.",
+  "version": 2,
+  "ideaIds": [
+    "idea_0000000000000001",
+    "idea_0000000000000002"
+  ],
+  "reviews": [
+    {
+      "action": "comment",
+      "version": 1,
+      "text": "Add snooze.",
+      "at": "2026-01-01T00:00:00.000Z"
+    }
+  ]
+}

@@ -1,3 +1,13 @@
 #!/bin/sh
-echo "agentkit: unimplemented verbs/build" >&2
-exit 1
+# Production build: the worker bundle; on macOS with Xcode, the app for Mac and for the iOS simulator.
+set -e
+. "$(dirname "$0")/lib/env.sh"
+worker_types
+wrangler deploy --dry-run --outdir "$PWD/server/dist" --config server/wrangler.jsonc >/dev/null
+if has_app; then
+  for dest in 'generic/platform=macOS' 'generic/platform=iOS Simulator'; do
+    xcodebuild -quiet -project apple/Wardroom.xcodeproj -scheme Wardroom -destination "$dest" \
+      -derivedDataPath build/DerivedData CODE_SIGNING_ALLOWED=NO build
+  done
+fi
+echo "build: ok"

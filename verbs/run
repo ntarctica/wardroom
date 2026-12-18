@@ -1,3 +1,6 @@
 #!/bin/sh
-echo "agentkit: unimplemented verbs/run" >&2
-exit 1
+# Run the server on http://localhost:8787 with state in .wrangler/. Open apple/Wardroom.xcodeproj to run the app.
+set -e
+. "$(dirname "$0")/lib/env.sh"
+worker_types
+exec wrangler dev --config server/wrangler.jsonc --port "${PORT:-8787}" --ip 127.0.0.1

@@ -1,0 +1,18 @@
+{
+  "id": "itm_0000000000000001",
+  "kind": "tell",
+  "project": "payments",
+  "agent": "Claude Code",
+  "risk": "low",
+  "state": "reversed",
+  "createdAt": "2026-01-01T00:00:00.000Z",
+  "updatedAt": "2026-01-01T00:00:00.000Z",
+  "feedback": [],
+  "decision": "Round to cents.",
+  "rejected": [],
+  "reason": "Avoids daylight saving bugs.",
+  "reversal": {
+    "text": "Keep full precision.",
+    "at": "2026-01-01T00:00:00.000Z"
+  }
+}

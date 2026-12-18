@@ -1,3 +1,9 @@
 #!/bin/sh
-echo "agentkit: unimplemented verbs/contract" >&2
-exit 1
+# Boundary suite: the HTTP API and MCP endpoint of a locally started worker. CONTRACT_SHARD=k/n runs shard k.
+set -e
+. "$(dirname "$0")/lib/env.sh"
+worker_types
+set -- --test --test-timeout=60000 --test-force-exit --test-concurrency=4
+if [ -n "${CONTRACT_SHARD:-}" ]; then set -- "$@" --test-shard="$CONTRACT_SHARD"; fi
+node "$@" server/test/contract/*.test.ts
+echo "contract: ok"
