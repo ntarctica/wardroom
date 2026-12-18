@@ -1,13 +1,11 @@
-import { DurableObject } from 'cloudflare:workers';
+import { guard } from './guard.ts';
 
-export class Workspace extends DurableObject<Env> {
-  override async fetch(_request: Request): Promise<Response> {
-    return Response.json({ error: { code: 'not_found', message: 'not implemented' } }, { status: 404 });
-  }
-}
+export { Workspace } from './workspace.ts';
 
 export default {
-  fetch(request: Request, env: Env): Promise<Response> {
+  fetch(request: Request, env: Env): Promise<Response> | Response {
+    const refused = guard(request);
+    if (refused) return refused;
     return env.WORKSPACE.get(env.WORKSPACE.idFromName('default')).fetch(request);
   },
 } satisfies ExportedHandler<Env>;
