@@ -10,3 +10,6 @@ xcuserdata/
 *.xcuserstate
 build/
 server/worker-configuration.d.ts
+
+# Private planning notes.
+notes/
