@@ -169,21 +169,6 @@ public struct MenuSummary: Equatable, Sendable {
   }
 }
 
-public enum ServerURL {
-  public static let defaultString = "http://localhost:8787"
-
-  /// Parses what a person typed in Settings. A missing scheme means http.
-  public static func parse(_ string: String) -> URL? {
-    var text = string.trimmed
-    guard !text.isEmpty else { return nil }
-    if !text.contains("://") { text = "http://" + text }
-    guard let url = URL(string: text), let scheme = url.scheme?.lowercased(),
-      scheme == "http" || scheme == "https", url.host() != nil
-    else { return nil }
-    return url
-  }
-}
-
 extension APIError {
   /// A sentence for an error banner.
   public func message(baseURL: URL) -> String {

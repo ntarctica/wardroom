@@ -9,10 +9,11 @@ export function ideaJson(r: IdeaRecord): JsonObject {
   return { id: r.id, text: r.text, status: STATUS[r.rank] ?? 'heard', createdAt: r.createdAt };
 }
 
-export function addIdea(db: Db, body: JsonObject): JsonObject {
+/** `authorId` is the adding person when hosted, null when local. */
+export function addIdea(db: Db, body: JsonObject, authorId: string | null): JsonObject {
   const value = text(body.text, 'text', 4000);
   const id = newId('idea_');
-  db.insertIdea(id, value, now());
+  db.insertIdea(id, value, now(), authorId);
   const idea = db.idea(id);
   if (!idea) throw new Error(`idea ${id} not stored`);
   return ideaJson(idea);

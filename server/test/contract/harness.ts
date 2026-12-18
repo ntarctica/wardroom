@@ -91,9 +91,33 @@ export function project(label = 'p'): string {
   return `${label}-${process.pid}-${projectSeq}`;
 }
 
-async function launch(persist: string): Promise<{ worker: Worker; url: URL }> {
+/**
+ * How a worker starts. The existing suite runs in local mode. The auth suite runs hosted, with `WARDROOM_TEST=1`,
+ * which makes the worker honour TEST_CLOCK_HEADER. Tests send `CF-Connecting-IP` directly: under
+ * unstable_startWorker a client-supplied value reaches the worker unchanged (without one it is `::1`).
+ */
+export interface StartOptions {
+  mode?: 'local' | 'hosted';
+  /** The `WARDROOM_SETUP_CODE` secret; unset when absent. */
+  setupCode?: string;
+}
+
+/**
+ * Test-only, honoured only when the `WARDROOM_TEST` binding is `1`: an integer number of milliseconds added to the
+ * server's clock for this one request, for expiry of invitations and challenges and the rate-limit window.
+ */
+export const TEST_CLOCK_HEADER = 'x-wardroom-test-offset-ms';
+
+type TextBinding = { type: 'plain_text' | 'secret_text'; value: string };
+
+async function launch(persist: string, options: StartOptions): Promise<{ worker: Worker; url: URL }> {
+  const mode = options.mode ?? 'local';
+  const bindings: Record<string, TextBinding> = { WARDROOM_MODE: { type: 'plain_text', value: mode } };
+  if (mode === 'hosted') bindings.WARDROOM_TEST = { type: 'plain_text', value: '1' };
+  if (options.setupCode !== undefined) bindings.WARDROOM_SETUP_CODE = { type: 'secret_text', value: options.setupCode };
   const worker = await unstable_startWorker({
     config,
+    bindings,
     dev: { server: { port: 0 }, inspector: false, persist, logLevel: 'error' },
   });
   return { worker, url: await worker.url };
@@ -102,25 +126,28 @@ async function launch(persist: string): Promise<{ worker: Worker; url: URL }> {
 export class Server {
   #worker: Worker;
   #persist: string;
+  #options: StartOptions;
   url: URL;
   #rpcSeq = 0;
 
-  private constructor(worker: Worker, url: URL, persist: string) {
+  private constructor(worker: Worker, url: URL, persist: string, options: StartOptions) {
     this.#worker = worker;
     this.url = url;
     this.#persist = persist;
+    this.#options = options;
   }
 
-  static async start(): Promise<Server> {
+  static async start(options: StartOptions = {}): Promise<Server> {
     const persist = await mkdtemp(path.join(tmpdir(), 'wardroom-contract-'));
-    const { worker, url } = await launch(persist);
-    return new Server(worker, url, persist);
+    const { worker, url } = await launch(persist, options);
+    return new Server(worker, url, persist, options);
   }
 
-  /** Stops the worker and starts a new one on the same storage. */
-  async restart(): Promise<void> {
+  /** Stops the worker and starts a new one on the same storage, with `changes` applied to its options. */
+  async restart(changes: StartOptions = {}): Promise<void> {
     await this.#worker.dispose();
-    const { worker, url } = await launch(this.#persist);
+    this.#options = { ...this.#options, ...changes };
+    const { worker, url } = await launch(this.#persist, this.#options);
     this.#worker = worker;
     this.url = url;
   }
@@ -248,10 +275,10 @@ export class Server {
 }
 
 /** Starts one worker for the file's tests and stops it after them. */
-export function useServer(): () => Server {
+export function useServer(options: StartOptions = {}): () => Server {
   let server: Server | undefined;
   before(async () => {
-    server = await Server.start();
+    server = await Server.start(options);
   });
   after(async () => {
     await server?.close();
@@ -263,8 +290,8 @@ export function useServer(): () => Server {
 }
 
 /** Runs `fn` against a worker of its own, for assertions on exact lists. */
-export async function withServer(fn: (s: Server) => Promise<void>): Promise<void> {
-  const s = await Server.start();
+export async function withServer(fn: (s: Server) => Promise<void>, options: StartOptions = {}): Promise<void> {
+  const s = await Server.start(options);
   try {
     await fn(s);
   } finally {

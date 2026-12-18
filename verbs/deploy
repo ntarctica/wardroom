@@ -1,0 +1,65 @@
+#!/bin/sh
+# Deploy the Worker in hosted mode to the signed-in Cloudflare account, after verbs/check and verbs/contract.
+# On the first deploy, or with --new-setup-code (recovery after losing every owner device), generate a setup code,
+# store it as the WARDROOM_SETUP_CODE secret and print it once. The code and the URL are never written to a file.
+set -e
+. "$(dirname "$0")/lib/env.sh"
+
+config=server/wrangler.jsonc
+usage="usage: verbs/deploy [--new-setup-code]"
+new_code=false
+if [ $# -gt 1 ]; then echo "$usage" >&2; exit 2; fi
+case "${1:-}" in
+  '') ;;
+  --new-setup-code) new_code=true ;;
+  *) echo "$usage" >&2; exit 2 ;;
+esac
+
+# The deployed configuration must be hosted mode: no local mode, no test clock, no setup code as a plain variable.
+if grep -Eq '"?WARDROOM_MODE"?[[:space:]]*:[[:space:]]*"local"' "$config"; then
+  echo "deploy: $config sets WARDROOM_MODE to local; remove it, hosted mode is the default" >&2
+  exit 1
+fi
+if grep -q 'WARDROOM_TEST' "$config"; then
+  echo "deploy: $config mentions WARDROOM_TEST, which turns on the test clock; remove it" >&2
+  exit 1
+fi
+if grep -q 'WARDROOM_SETUP_CODE' "$config"; then
+  echo "deploy: $config mentions WARDROOM_SETUP_CODE; the setup code is a secret, never a variable" >&2
+  exit 1
+fi
+
+verbs/check
+verbs/contract
+
+# Captured, not tee'd to a file, so the URL stays out of the repository.
+if ! out=$(wrangler deploy --config "$config" 2>&1); then
+  printf '%s\n' "$out" >&2
+  echo "deploy: wrangler deploy failed" >&2
+  exit 1
+fi
+printf '%s\n' "$out"
+url=$(printf '%s\n' "$out" | grep -Eo 'https://[^[:space:]]+\.workers\.dev' | head -n 1 || true)
+
+# A failed listing must not count as "no code yet", or a working code would be replaced.
+if ! secrets=$(wrangler secret list --config "$config" --format json); then
+  echo "deploy: could not list the Worker's secrets; the setup code was not changed" >&2
+  exit 1
+fi
+case "$secrets" in
+  *'"WARDROOM_SETUP_CODE"'*) have_code=true ;;
+  *) have_code=false ;;
+esac
+
+if $have_code && ! $new_code; then
+  echo "deploy: ok. The setup code is already set; verbs/deploy --new-setup-code replaces it."
+  exit 0
+fi
+
+code=$(node -p "require('node:crypto').randomBytes(32).toString('base64url')")
+printf '%s' "$code" | wrangler secret put WARDROOM_SETUP_CODE --config "$config" >&2
+
+echo
+echo "Server:     ${url:-see the wrangler output above}"
+echo "Setup code: $code"
+echo "Shown once and stored only as a Worker secret. Use it once in the Wardroom app's setup with the server address: it makes whoever uses it an owner."

@@ -2,26 +2,47 @@ import Foundation
 import Observation
 
 /// Why an action was not sent or did not succeed, as a sentence for the person.
-struct ActionFailure: Error {
-  var message: String
+public struct ActionFailure: Error, Equatable, Sendable {
+  public var message: String
 }
 
 /// Answers an ask. Any answer not known to be low risk is sent only after the device owner authenticates, so a
-/// missing or unrecognised risk value fails closed.
+/// missing or unrecognised risk value fails closed. With a signer (hosted mode) that authentication is the signature
+/// over a server challenge; otherwise it is LocalAuthentication.
 @MainActor func sendAnswer(
-  _ item: Item, choice: String?, text: String, client: APIClient, authenticator: any DeviceAuthenticator
+  _ item: Item, choice: String?, text: String, client: APIClient, authenticator: any DeviceAuthenticator,
+  signer: (any AnswerSigner)?
 ) async -> Result<Item, ActionFailure> {
   let draft = AnswerDraft(choice: choice, text: text)
   guard draft.canSubmit else { return .failure(ActionFailure(message: "Choose an option or write an answer.")) }
+  let trimmed = text.serverTrimmed
+  let sentText = trimmed.isEmpty ? nil : trimmed
+  let reason = "Confirm your answer to a high-risk question."
+  if item.risk != .low, let signer {
+    let challenge: Challenge
+    switch await run(client, { () throws(APIError) in try await client.challenge(id: item.id) }) {
+    case .success(let value): challenge = value
+    case .failure(let failure): return .failure(failure)
+    }
+    let message = SignedAnswer.message(itemID: item.id, choice: choice, text: sentText, nonce: challenge.nonce)
+    let signature: Data
+    do {
+      signature = try await signer.sign(message, reason: reason)
+    } catch {
+      return .failure(ActionFailure(message: error.message))
+    }
+    return await run(client) { () throws(APIError) in
+      try await client.answer(
+        id: item.id, choice: choice, text: sentText, nonce: challenge.nonce, signature: Base64URL.encode(signature))
+    }
+  }
   if item.risk != .low {
-    let reason = "Confirm your answer to a high-risk question."
     guard await authenticator.authenticate(reason: reason) else {
       return .failure(ActionFailure(message: "Authentication failed. The answer was not sent."))
     }
   }
-  let trimmed = text.trimmed
   return await run(client) { () throws(APIError) in
-    try await client.answer(id: item.id, choice: choice, text: trimmed.isEmpty ? nil : trimmed)
+    try await client.answer(id: item.id, choice: choice, text: sentText)
   }
 }
 
@@ -46,6 +67,8 @@ struct ActionFailure: Error {
   /// Items seen in the briefing or returned by an action, so a detail stays visible after it leaves the briefing.
   private var known: [String: Item] = [:]
   @ObservationIgnored let authenticator: any DeviceAuthenticator
+  /// Signs high-risk answers in hosted mode. Nil in local mode.
+  @ObservationIgnored public var signer: (any AnswerSigner)?
   @ObservationIgnored let pollInterval: Duration
 
   public init(
@@ -54,6 +77,14 @@ struct ActionFailure: Error {
     self.client = client
     self.authenticator = authenticator
     self.pollInterval = pollInterval
+  }
+
+  /// Forgets everything loaded from the previous server.
+  public func reset() {
+    briefing = nil
+    ideasByID = [:]
+    known = [:]
+    errorMessage = nil
   }
 
   public func item(id: String) -> Item? { known[id] }
@@ -98,7 +129,9 @@ struct ActionFailure: Error {
   }
 
   public func answer(_ item: Item, choice: String?, text: String) async -> Bool {
-    await finish(await sendAnswer(item, choice: choice, text: text, client: client, authenticator: authenticator))
+    await finish(
+      await sendAnswer(
+        item, choice: choice, text: text, client: client, authenticator: authenticator, signer: signer))
   }
 
   public func reverse(_ item: Item, note: String) async -> Bool {
