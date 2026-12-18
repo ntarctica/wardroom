@@ -39,7 +39,6 @@ const POSTS: Record<string, Post> = {
     }
     check(typeof args.id === 'string', '`id` must be a proposal id string');
     const item = reviseProposal(ctx.db, (args.id as string).trim(), fields);
-    ctx.waiters.notify(item.id);
     return { id: item.id, version: item.body.version, state: item.state };
   },
 };

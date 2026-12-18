@@ -6,13 +6,14 @@ struct ActionFailure: Error {
   var message: String
 }
 
-/// Answers an ask. A high-risk answer is sent only after the device owner authenticates.
+/// Answers an ask. Any answer not known to be low risk is sent only after the device owner authenticates, so a
+/// missing or unrecognised risk value fails closed.
 @MainActor func sendAnswer(
   _ item: Item, choice: String?, text: String, client: APIClient, authenticator: any DeviceAuthenticator
 ) async -> Result<Item, ActionFailure> {
   let draft = AnswerDraft(choice: choice, text: text)
   guard draft.canSubmit else { return .failure(ActionFailure(message: "Choose an option or write an answer.")) }
-  if item.risk == .high {
+  if item.risk != .low {
     let reason = "Confirm your answer to a high-risk question."
     guard await authenticator.authenticate(reason: reason) else {
       return .failure(ActionFailure(message: "Authentication failed. The answer was not sent."))

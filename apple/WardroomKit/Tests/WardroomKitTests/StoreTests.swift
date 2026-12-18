@@ -84,6 +84,17 @@ let notOpen = #"{"error": {"code": "not_open", "message": "Item is not open."}}"
     #expect(await transport.paths().first == "POST /api/v1/items/itm_1111111111111111/answer")
   }
 
+  @Test func answerWithUnrecognisedRiskRequiresAuthentication() async throws {
+    let store = makeStore()
+    var ask = try item(Examples.openAsk)
+    ask.risk = .unknown
+    auth.result = false
+    let ok = await store.answer(ask, choice: "a", text: "")
+    #expect(!ok)
+    #expect(auth.calls == 1)
+    #expect(await transport.requests.isEmpty)
+  }
+
   @Test func emptyAnswerIsRejectedWithoutRequest() async throws {
     let store = makeStore()
     let ok = await store.answer(try item(Examples.openAsk), choice: nil, text: "   ")

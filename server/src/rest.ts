@@ -1,4 +1,5 @@
 // /api/v1/* for the app.
+import { splitPath } from './paths.ts';
 import { briefing, contributor } from './briefing.ts';
 import { type Db, type ItemRecord, itemJson } from './db.ts';
 import { addIdea } from './ideas.ts';
@@ -48,7 +49,8 @@ async function readBody(request: Request): Promise<JsonObject> {
 }
 
 export async function handleRest(request: Request, db: Db, waiters: Waiters, path: string): Promise<Response> {
-  const parts = path.split('/').map(decodeURIComponent);
+  const parts = splitPath(path);
+  if (!parts) return restError(404, 'not_found', `no route ${request.method} /api/v1/${path}`);
   const r = route(db, waiters, parts);
   if (!r) return restError(404, 'not_found', `no route ${request.method} /api/v1/${path}`);
   if (request.method !== r.method) return notAllowed(r.method);
