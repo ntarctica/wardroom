@@ -5,9 +5,11 @@ set -e
 worker_types
 wrangler deploy --dry-run --outdir "$PWD/server/dist" --config server/wrangler.jsonc >/dev/null
 if has_app; then
+  # Ad-hoc signed, not unsigned: the Keychain refuses an unsigned app (-34018), and the Mac app needs a signature to
+  # carry its sandbox entitlements.
   for dest in 'generic/platform=macOS' 'generic/platform=iOS Simulator'; do
     xcodebuild -quiet -project apple/Wardroom.xcodeproj -scheme Wardroom -destination "$dest" \
-      -derivedDataPath build/DerivedData CODE_SIGNING_ALLOWED=NO build
+      -derivedDataPath build/DerivedData CODE_SIGN_IDENTITY=- CODE_SIGN_STYLE=Manual DEVELOPMENT_TEAM= build
   done
 fi
 echo "build: ok"
