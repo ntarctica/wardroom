@@ -26,6 +26,29 @@ final class MemorySecretStore: SecretStore, @unchecked Sendable {
   }
 }
 
+/// Memory storage that refuses writes the test chooses, as the Keychain does in an unsigned build (-34018).
+final class RefusingSecretStore: SecretStore, @unchecked Sendable {
+  let memory = MemorySecretStore()
+  let refuses: @Sendable (_ account: String) -> Bool
+
+  init(refuses: @escaping @Sendable (_ account: String) -> Bool) {
+    self.refuses = refuses
+  }
+
+  func read(service: String, account: String) throws(KeychainError) -> Data? {
+    try memory.read(service: service, account: account)
+  }
+
+  func write(_ data: Data, service: String, account: String) throws(KeychainError) {
+    if refuses(account) { throw KeychainError(status: -34018) }
+    try memory.write(data, service: service, account: account)
+  }
+
+  func delete(service: String, account: String) throws(KeychainError) {
+    try memory.delete(service: service, account: account)
+  }
+}
+
 @MainActor @Suite struct SessionControllerTests {
   let transport = FakeTransport()
   let secrets = MemorySecretStore()
@@ -45,6 +68,45 @@ final class MemorySecretStore: SecretStore, @unchecked Sendable {
   {
     await transport.enqueue(200, AuthExamples.session(role: role))
     return try await controller.join(server: origin, code: " abcd2345 ", name: "Sam", deviceLabel: "Phone").get()
+  }
+
+  func makeController(secrets: any SecretStore) -> SessionController {
+    SessionController(
+      secrets: secrets, defaults: defaults,
+      keyring: DeviceKeyring(secrets: secrets, authenticator: auth, useSecureEnclave: false), transport: transport)
+  }
+
+  @Test func storageThatRefusesWritesSendsNoSetupOrJoin() async {
+    let controller = makeController(secrets: RefusingSecretStore(refuses: { _ in true }))
+    let setup = await controller.setUp(
+      server: AuthExamples.origin, code: "setup-code-setup-code-1", name: "Sam", deviceLabel: "Phone")
+    let join = await controller.join(server: AuthExamples.origin, code: "ABCD2345", name: "Sam", deviceLabel: "Phone")
+    for result in [setup, join] {
+      guard case .failure(let failure) = result else {
+        Issue.record("expected a failure")
+        continue
+      }
+      #expect(failure.message == "This device can't store its sign-in securely, so nothing was sent.")
+    }
+    #expect(await transport.requests.isEmpty)
+    #expect(controller.connection == .signedOut)
+  }
+
+  @Test func sessionThatCannotBeSavedReportsAPlainSentence() async {
+    let secrets = RefusingSecretStore(refuses: { $0 == "session" })
+    let controller = makeController(secrets: secrets)
+    await transport.enqueue(200, AuthExamples.session())
+    let result = await controller.join(server: AuthExamples.origin, code: "ABCD2345", name: "Sam", deviceLabel: "Phone")
+    guard case .failure(let failure) = result else {
+      Issue.record("expected a failure")
+      return
+    }
+    #expect(
+      failure.message
+        == "The server accepted this device, but the device couldn't save its sign-in, so it stays signed out. "
+        + "Join again with a new invitation code.")
+    #expect(controller.connection == .signedOut)
+    #expect(secrets.memory.services.isEmpty)
   }
 
   @Test func startsSignedOutWithNothingStored() {

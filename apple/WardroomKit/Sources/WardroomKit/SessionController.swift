@@ -141,6 +141,10 @@ public enum HomeScreen: Equatable, Sendable {
   ) async -> Result<Session, ActionFailure> {
     let label = deviceLabel.trimmed
     guard !label.isEmpty else { return .failure(ActionFailure(message: "Enter a name for this device.")) }
+    // Setup and invitation codes are single-use: spending one on a device that cannot keep the session strands it.
+    guard secrets.canStore(service: SecretSlot.service(for: server)) else {
+      return .failure(ActionFailure(message: "This device can't store its sign-in securely, so nothing was sent."))
+    }
     let key: DeviceKey
     do {
       key = try keyring.makeKey()
@@ -162,8 +166,12 @@ public enum HomeScreen: Equatable, Sendable {
         try Session.encode(session), service: SecretSlot.service(for: server), account: SecretSlot.session)
     } catch {
       clearStored()
+      keyring.deleteKey(for: server)
       connection = .signedOut
-      return .failure(ActionFailure(message: "The device joined, but its session could not be saved: \(error)"))
+      return .failure(
+        ActionFailure(
+          message: "The server accepted this device, but the device couldn't save its sign-in, so it stays signed out. "
+            + "Join again with a new invitation code."))
     }
     defaults.set(server.description, forKey: DefaultsKey.hostedServer)
     defaults.removeObject(forKey: DefaultsKey.localServer)

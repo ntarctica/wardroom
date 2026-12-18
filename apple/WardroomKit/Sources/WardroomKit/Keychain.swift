@@ -81,9 +81,24 @@ public struct KeychainSecretStore: SecretStore {
   }
 }
 
+extension SecretStore {
+  /// Whether this store can write and delete an item under `service`. An unsigned build lacks the entitlement the
+  /// Keychain needs and fails here (-34018) instead of after the server has accepted a single-use code.
+  func canStore(service: String) -> Bool {
+    do {
+      try write(Data(), service: service, account: SecretSlot.probe)
+      try delete(service: service, account: SecretSlot.probe)
+      return true
+    } catch {
+      return false
+    }
+  }
+}
+
 /// Where the session and signing key for one server live: one Keychain service per origin.
 enum SecretSlot {
   static func service(for origin: ServerOrigin) -> String { "wardroom:\(origin)" }
   static let session = "session"
   static let signingKey = "signing-key"
+  static let probe = "probe"
 }
