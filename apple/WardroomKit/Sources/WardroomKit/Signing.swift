@@ -51,7 +51,8 @@ public enum SigningError: Error, Equatable, Sendable {
     switch self {
     case .authenticationFailed: "Authentication failed. The answer was not sent."
     case .noKey: "This device has no signing key for this workspace. Join again with a device invitation."
-    case .failed(let detail): "The answer could not be signed: \(detail)"
+    case .failed:
+      "This device's security key could not be used. Try again, or add this device again with a new invitation."
     }
   }
 }
@@ -88,11 +89,21 @@ public struct DeviceKey: Sendable {
 
   public init(
     secrets: any SecretStore, authenticator: any DeviceAuthenticator,
-    useSecureEnclave: Bool = SecureEnclave.isAvailable
+    useSecureEnclave: Bool = DeviceKeyring.secureEnclaveUsable
   ) {
     self.secrets = secrets
     self.authenticator = authenticator
     self.useSecureEnclave = useSecureEnclave
+  }
+
+  /// The iOS simulator reports an enclave but refuses keys guarded by Face ID or the passcode (LocalAuthentication
+  /// error -1020), so it uses the software key, which still signs only after device authentication.
+  public static var secureEnclaveUsable: Bool {
+    #if targetEnvironment(simulator)
+      false
+    #else
+      SecureEnclave.isAvailable
+    #endif
   }
 
   /// Whether new keys live in the Secure Enclave.
