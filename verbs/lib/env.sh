@@ -22,3 +22,4 @@ worker_types() {
 kit_dir=apple/WardroomKit
 has_kit() { $apple && [ -f "$kit_dir/Package.swift" ]; }
 has_app() { $apple && [ -d apple/Wardroom.xcodeproj ]; }
+WRANGLER_HIDE_BANNER=true; export WRANGLER_HIDE_BANNER

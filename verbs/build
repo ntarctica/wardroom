@@ -3,7 +3,7 @@
 set -e
 . "$(dirname "$0")/lib/env.sh"
 worker_types
-wrangler deploy --dry-run --outdir server/dist --config server/wrangler.jsonc >/dev/null
+wrangler deploy --dry-run --outdir "$PWD/server/dist" --config server/wrangler.jsonc >/dev/null
 if has_app; then
   for dest in 'generic/platform=macOS' 'generic/platform=iOS Simulator'; do
     xcodebuild -quiet -project apple/Wardroom.xcodeproj -scheme Wardroom -destination "$dest" \

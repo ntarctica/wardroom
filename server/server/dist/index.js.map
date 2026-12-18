@@ -1,8 +1,0 @@
-{
-  "version": 3,
-  "sources": ["../../src/index.ts"],
-  "sourceRoot": "server/dist",
-  "sourcesContent": ["import { DurableObject } from 'cloudflare:workers';\n\nexport class Workspace extends DurableObject<Env> {\n  override async fetch(_request: Request): Promise<Response> {\n    return Response.json({ error: { code: 'not_found', message: 'not implemented' } }, { status: 404 });\n  }\n}\n\nexport default {\n  fetch(request: Request, env: Env): Promise<Response> {\n    return env.WORKSPACE.get(env.WORKSPACE.idFromName('default')).fetch(request);\n  },\n} satisfies ExportedHandler<Env>;\n"],
-  "mappings": ";;;;AAAA,SAAS,qBAAqB;AAEvB,IAAM,YAAN,cAAwB,cAAmB;AAAA,EAFlD,OAEkD;AAAA;AAAA;AAAA,EAChD,MAAe,MAAM,UAAsC;AACzD,WAAO,SAAS,KAAK,EAAE,OAAO,EAAE,MAAM,aAAa,SAAS,kBAAkB,EAAE,GAAG,EAAE,QAAQ,IAAI,CAAC;AAAA,EACpG;AACF;AAEA,IAAO,gBAAQ;AAAA,EACb,MAAM,SAAkB,KAA6B;AACnD,WAAO,IAAI,UAAU,IAAI,IAAI,UAAU,WAAW,SAAS,CAAC,EAAE,MAAM,OAAO;AAAA,EAC7E;AACF;",
-  "names": []
-}
