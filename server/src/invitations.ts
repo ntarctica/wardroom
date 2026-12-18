@@ -1,6 +1,6 @@
 // Person and device invitations: create, list pending, revoke. Redemption is in redeem.ts.
 import { forbiddenRole, isOwner } from './auth.ts';
-import { at, type RestContext } from './context.ts';
+import { at, type RestContext, write } from './context.ts';
 import { newInviteCode, sha256Hex } from './credentials.ts';
 import { iso } from './ids.ts';
 import { Refused } from './items.ts';
@@ -55,7 +55,7 @@ export async function createInvitation(ctx: RestContext, body: JsonObject): Prom
   const { fields, check } = readInvitation(ctx, body);
   const code = newInviteCode();
   const codeHash = await sha256Hex(code);
-  const created = ctx.db.transaction(() => {
+  const created = write(ctx, () => {
     if (check && fields.personId !== null && person(ctx.db, fields.personId)?.revokedAt !== null) {
       throw new Invalid('`personId` must be the id of an active person');
     }
@@ -70,7 +70,7 @@ export function listInvitations(ctx: RestContext): Response {
 }
 
 export function revokeInvitation(ctx: RestContext, id: string): Response {
-  const voided = ctx.db.transaction((): InvitationRecord => {
+  const voided = write(ctx, (): InvitationRecord => {
     const found = invitation(ctx.db, id);
     if (!found) throw new Refused(404, 'not_found', `no invitation ${id}`);
     if (!isPending(found, at(ctx))) throw new Refused(409, 'not_pending', `invitation ${id} is not pending`);

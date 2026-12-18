@@ -1,4 +1,5 @@
 // MCP over Streamable HTTP with JSON responses: one JSON-RPC 2.0 message per POST.
+import { Revoked, unauthorized } from './auth.ts';
 import { type Context, callTool, isTool } from './calls.ts';
 import { isObject, type JsonObject, json, noContent, parseJson, restError } from './json.ts';
 import { INSTRUCTIONS, TOOLS } from './tools.ts';
@@ -95,6 +96,7 @@ export async function handleMcp(request: Request, ctx: Context): Promise<Respons
     return json({ jsonrpc: '2.0', id, result: await dispatch(ctx, method, params) });
   } catch (e) {
     if (e instanceof RpcError) return rpcError(id, e.code, e.message);
+    if (e instanceof Revoked) return unauthorized();
     return rpcError(id, -32603, 'internal error');
   }
 }

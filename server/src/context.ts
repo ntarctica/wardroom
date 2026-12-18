@@ -1,4 +1,4 @@
-import type { DeviceCaller } from './auth.ts';
+import { type DeviceCaller, writeAs } from './auth.ts';
 import type { Db } from './db.ts';
 import { iso } from './ids.ts';
 import type { Waiters } from './waiters.ts';
@@ -23,4 +23,9 @@ export interface RestContext {
 
 export function at(ctx: RestContext): string {
   return iso(ctx.clock);
+}
+
+/** A write on behalf of the caller: one transaction that first re-checks the caller is active. */
+export function write<T>(ctx: RestContext, fn: () => T): T {
+  return writeAs(ctx.db, ctx.caller, fn);
 }

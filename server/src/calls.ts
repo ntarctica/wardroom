@@ -1,4 +1,5 @@
 // The six MCP tools. Each returns structuredContent or throws Invalid, which the MCP layer turns into isError.
+import { type AgentCaller, writeAs } from './auth.ts';
 import { answeredQuestions, proposalSummaries } from './briefing.ts';
 import { type Db, itemJson } from './db.ts';
 import { decodeCursor, ideasAfter } from './ideas.ts';
@@ -16,6 +17,8 @@ export interface Context {
   agent: string;
   /** What retry keys are scoped to: the agent key id when hosted, '' when local. */
   retryScope: string;
+  /** The agent key and its person when hosted; undefined when local. */
+  caller: AgentCaller | undefined;
 }
 
 type Post = (ctx: Context, args: JsonObject) => JsonObject;
@@ -51,7 +54,7 @@ function post(ctx: Context, name: string, args: JsonObject): JsonObject {
   const key = readRetryKey(args);
   const earlier = key === undefined ? undefined : ctx.db.retry(ctx.retryScope, name, key);
   if (earlier) return earlier;
-  return ctx.db.transaction(() => {
+  return writeAs(ctx.db, ctx.caller, () => {
     const result = run(ctx, args);
     if (key !== undefined) ctx.db.saveRetry(ctx.retryScope, name, key, result);
     return result;

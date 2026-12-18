@@ -1,5 +1,5 @@
 // The caller, the people list, agent keys, and revocation with the last-owner rule.
-import { at, type RestContext } from './context.ts';
+import { at, type RestContext, write } from './context.ts';
 import { AGENT_KEY_PREFIX, newSecret } from './credentials.ts';
 import type { Db } from './db.ts';
 import { Refused } from './items.ts';
@@ -41,7 +41,7 @@ export async function createAgentKey(ctx: RestContext, body: JsonObject): Promis
   const label = text(body.label, 'label', 60);
   const secret = await newSecret(AGENT_KEY_PREFIX);
   const owner = caller(ctx).person.id;
-  const created = ctx.db.transaction(() => insertAgentKey(ctx.db, owner, label, secret.hash, at(ctx)));
+  const created = write(ctx, () => insertAgentKey(ctx.db, owner, label, secret.hash, at(ctx)));
   return json({ ...agentKeyJson(created), key: secret.value }, 201);
 }
 
@@ -63,7 +63,7 @@ function notFound(what: string, id: string): Refused {
 }
 
 export function revokeDevice(ctx: RestContext, id: string): Response {
-  const revoked = ctx.db.transaction(() => {
+  const revoked = write(ctx, () => {
     const found = device(ctx.db, id);
     if (!found) throw notFound('device', id);
     if (found.revokedAt !== null) return found;
@@ -75,7 +75,7 @@ export function revokeDevice(ctx: RestContext, id: string): Response {
 }
 
 export function revokeAgentKey(ctx: RestContext, id: string): Response {
-  const revoked = ctx.db.transaction(() => {
+  const revoked = write(ctx, () => {
     const found = agentKey(ctx.db, id);
     if (!found) throw notFound('agent key', id);
     if (found.revokedAt !== null) return found;
@@ -88,7 +88,7 @@ export function revokeAgentKey(ctx: RestContext, id: string): Response {
 /** Revokes the person, their devices and agent keys, and voids invitations they made and device invitations for them. */
 export function revokePerson(ctx: RestContext, id: string): Response {
   const when = at(ctx);
-  const revoked = ctx.db.transaction(() => {
+  const revoked = write(ctx, () => {
     const found = person(ctx.db, id);
     if (!found) throw notFound('person', id);
     if (found.revokedAt !== null) return found;

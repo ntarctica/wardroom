@@ -5,8 +5,10 @@ import { Refused } from './items.ts';
 import { restError } from './json.ts';
 import {
   type AgentKeyRecord,
+  agentKey,
   agentKeyByHash,
   type DeviceRecord,
+  device,
   deviceByToken,
   type PersonRecord,
   person,
@@ -52,6 +54,28 @@ export async function authenticateAgent(db: Db, header: string | null, at: strin
     if (!key || !creator) return undefined;
     db.sql.exec('UPDATE agent_keys SET last_used_at = ? WHERE id = ?', at, key.id);
     return { person: creator, key: { ...key, lastUsedAt: at } };
+  });
+}
+
+export type Caller = DeviceCaller | AgentCaller;
+
+/** A write found its caller revoked since authentication. Thrown inside the transaction, so it rolls back. */
+export class Revoked extends Error {}
+
+function stillActive(db: Db, caller: Caller): boolean {
+  const credential = 'device' in caller ? device(db, caller.device.id) : agentKey(db, caller.key.id);
+  return credential?.revokedAt === null && activePerson(db, caller.person.id) !== undefined;
+}
+
+/**
+ * Runs `fn` in one transaction after checking, inside it, that the caller's device or agent key and person are still
+ * active. Authentication runs before the body is read and before crypto awaits, so a revocation can land in between;
+ * every write on behalf of a caller goes through here. Without a caller (local mode, setup, join) there is no check.
+ */
+export function writeAs<T>(db: Db, caller: Caller | undefined, fn: () => T): T {
+  return db.transaction(() => {
+    if (caller && !stillActive(db, caller)) throw new Revoked('the caller was revoked during the request');
+    return fn();
   });
 }
 

@@ -1,6 +1,6 @@
 // Answers and challenges. Hosted answers to high-risk asks carry a device signature over a server-issued nonce.
 import { requireItemAccess } from './auth.ts';
-import { at, type RestContext } from './context.ts';
+import { at, type RestContext, write } from './context.ts';
 import { randomBase64url } from './credentials.ts';
 import type { ItemRecord } from './db.ts';
 import { iso } from './ids.ts';
@@ -25,7 +25,7 @@ function device(ctx: RestContext) {
 
 export function challenge(ctx: RestContext, id: string): Response {
   const deviceId = device(ctx).id;
-  const issued = ctx.db.transaction(() => {
+  const issued = write(ctx, () => {
     const record = loadFor(ctx, id);
     requireKind(record, 'ask');
     requireOpen(record);
@@ -86,7 +86,7 @@ async function signedAnswer(ctx: RestContext, id: string, body: JsonObject, fiel
   const proof = readProof(body);
   const message = answerMessage(id, fields.choice, fields.text, proof.nonce);
   const valid = await verifyAnswer(device(ctx).signingKey, message, proof.signature);
-  const outcome = ctx.db.transaction((): ItemRecord | Refused => {
+  const outcome = write(ctx, (): ItemRecord | Refused => {
     const current = checked(ctx, id, body);
     const refused = useNonce(ctx, id, proof.nonce);
     if (refused) return refused;
@@ -101,7 +101,7 @@ async function signedAnswer(ctx: RestContext, id: string, body: JsonObject, fiel
 
 /** Answers an ask. Local mode and low-risk asks need no signature. */
 export async function answerItem(ctx: RestContext, id: string, body: JsonObject): Promise<ItemRecord> {
-  const first = ctx.db.transaction((): { answered: ItemRecord } | { fields: AnswerFields } => {
+  const first = write(ctx, (): { answered: ItemRecord } | { fields: AnswerFields } => {
     const { record, fields } = checked(ctx, id, body);
     if (ctx.hosted && record.risk === 'high') return { fields };
     return { answered: applyAnswer(ctx.db, record, fields) };

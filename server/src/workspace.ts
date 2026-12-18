@@ -42,7 +42,8 @@ export class Workspace extends DurableObject<Env> {
     const url = new URL(request.url);
     if (!isLocal(this.env)) return this.#hosted(request, url);
     if (url.pathname === '/mcp') {
-      return handleMcp(request, { db: this.#db, waiters: this.#waiters, agent: agentLabel(url), retryScope: '' });
+      const ctx = { db: this.#db, waiters: this.#waiters, agent: agentLabel(url), retryScope: '', caller: undefined };
+      return handleMcp(request, ctx);
     }
     if (url.pathname.startsWith(API)) {
       const ctx = this.#context(request, url, requestClock(this.env, request), undefined);
@@ -75,7 +76,13 @@ export class Workspace extends DurableObject<Env> {
       if (!agent) return unauthorized();
       const refused = unsupportedType(request);
       if (refused) return refused;
-      const ctx = { db: this.#db, waiters: this.#waiters, agent: agent.key.label, retryScope: agent.key.id };
+      const ctx = {
+        db: this.#db,
+        waiters: this.#waiters,
+        agent: agent.key.label,
+        retryScope: agent.key.id,
+        caller: agent,
+      };
       return handleMcp(request, ctx);
     }
     const path = url.pathname.slice(API.length);

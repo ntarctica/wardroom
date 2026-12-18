@@ -1,8 +1,8 @@
 // /api/v1/* for the app. Hosted mode adds the authentication routes and checks each route's role.
 import { answerItem, challenge } from './answers.ts';
-import { forbiddenRole, isOwner, requireItemAccess } from './auth.ts';
+import { forbiddenRole, isOwner, Revoked, requireItemAccess, unauthorized } from './auth.ts';
 import { briefing, contributor } from './briefing.ts';
-import type { RestContext } from './context.ts';
+import { type RestContext, write } from './context.ts';
 import { type Db, type ItemRecord, itemJson } from './db.ts';
 import { addIdea } from './ideas.ts';
 import { createInvitation, listInvitations, revokeInvitation } from './invitations.ts';
@@ -30,7 +30,7 @@ type Action = (db: Db, record: ItemRecord, body: JsonObject) => ItemRecord;
 /** An owner action on one item: load (404), the item role (403), then the action's own checks. */
 function act(action: Action, notify: boolean): Run {
   return (ctx, id, body) => {
-    const item = ctx.db.transaction(() => {
+    const item = write(ctx, () => {
       const record = load(ctx.db, id);
       requireItemAccess(ctx.caller, record);
       return action(ctx.db, record, body);
@@ -52,6 +52,13 @@ async function answerRoute(ctx: RestContext, id: string, body: JsonObject): Prom
   return json(itemJson(item));
 }
 
+function ideaRoute(ctx: RestContext, _id: string, body: JsonObject): Response {
+  return json(
+    write(ctx, () => addIdea(ctx.db, body, ctx.caller?.person.id ?? null)),
+    201,
+  );
+}
+
 /** A contributor sees only the ideas they added; owners and local mode see every idea. */
 function ownIdeas(ctx: RestContext): string | undefined {
   return isOwner(ctx.caller) ? undefined : ctx.caller?.person.id;
@@ -60,12 +67,7 @@ function ownIdeas(ctx: RestContext): string | undefined {
 const ROUTES: Route[] = [
   { method: 'GET', path: 'briefing', role: 'owner', run: (ctx) => json(briefing(ctx.db)) },
   { method: 'GET', path: 'contributor', role: 'any', run: (ctx) => json(contributor(ctx.db, ownIdeas(ctx))) },
-  {
-    method: 'POST',
-    path: 'ideas',
-    role: 'any',
-    run: (ctx, _id, body) => json(addIdea(ctx.db, body, ctx.caller?.person.id ?? null), 201),
-  },
+  { method: 'POST', path: 'ideas', role: 'any', run: ideaRoute },
   { method: 'GET', path: 'items/:id', role: 'any', run: readItem },
   { method: 'POST', path: 'items/:id/answer', role: 'any', run: answerRoute },
   { method: 'POST', path: 'items/:id/reverse', role: 'owner', run: act(reverse, true) },
@@ -134,6 +136,7 @@ export async function handleRest(request: Request, ctx: RestContext, path: strin
   } catch (e) {
     if (e instanceof Invalid) return restError(400, 'invalid', e.message);
     if (e instanceof Refused) return restError(e.status, e.code, e.message);
+    if (e instanceof Revoked) return unauthorized();
     throw e;
   }
 }
