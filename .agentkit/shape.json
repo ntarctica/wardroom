@@ -14,14 +14,17 @@
     "**/*.mts",
     "**/*.cts",
     "**/*.py",
-    "**/*.go"
+    "**/*.go",
+    "**/*.swift"
   ],
   "tests": [
     "**/test/**",
     "**/tests/**",
     "**/*.test.*",
     "**/*.spec.*",
-    "**/*_test.*"
+    "**/*_test.*",
+    "**/Tests/**",
+    "**/*Tests.swift"
   ],
   "exclude": [],
   "baseline": {}
