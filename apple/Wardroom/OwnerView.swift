@@ -29,8 +29,11 @@ struct OwnerView: View {
     .task { await model.briefing.poll() }
   }
 
+  // Both columns from launch: in iPad portrait the default hides the briefing behind a button, leaving an empty detail.
+  @State private var columns = NavigationSplitViewVisibility.all
+
   private var split: some View {
-    NavigationSplitView {
+    NavigationSplitView(columnVisibility: $columns) {
       BriefingList(selection: $selection)
         .navigationSplitViewColumnWidth(min: 260, ideal: 320)
     } detail: {
@@ -45,6 +48,7 @@ struct OwnerView: View {
         }
       }
     }
+    .navigationSplitViewStyle(.balanced)
   }
 }
 

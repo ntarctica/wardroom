@@ -42,6 +42,10 @@ struct ItemDetailView: View {
       }
     }
     .navigationTitle(store.item(id: itemID)?.kindLabel ?? "Item")
+    #if os(iOS)
+      // A proposal's own title is the headline row, so the screen title stays small.
+      .navigationBarTitleDisplayMode(store.item(id: itemID)?.kind == .proposal ? .inline : .automatic)
+    #endif
     .task { await store.loadItem(id: itemID) }
   }
 }
@@ -58,7 +62,8 @@ struct RevealingForm<Content: View>: View {
         .environment(
           \.revealRow,
           RowRevealer { id in
-            withAnimation { proxy.scrollTo(id, anchor: .bottom) }
+            // .center, not .bottom: the form's bottom edge can sit behind the keyboard, which hid the last buttons.
+            withAnimation { proxy.scrollTo(id, anchor: .center) }
           })
     }
   }
