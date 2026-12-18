@@ -16,7 +16,6 @@ struct ContributorScreen: View {
         .navigationDestination(for: String.self) { id in
           ContributorQuestionView(itemID: id)
         }
-        .refreshable { await store.refresh() }
         .settingsToolbar()
     }
     .task { await store.poll() }
@@ -77,6 +76,7 @@ struct ContributorScreen: View {
         }
       }
     }
+    .refreshable { await store.refresh() }
   }
 }
 
@@ -88,7 +88,7 @@ struct ContributorQuestionView: View {
     let store = model.contributor
     Group {
       if let item = store.view?.questions.first(where: { $0.id == itemID }) {
-        Form {
+        RevealingForm {
           if let message = store.errorMessage {
             Section {
               Label(message, systemImage: "exclamationmark.triangle")
@@ -98,7 +98,6 @@ struct ContributorQuestionView: View {
             await store.answer(item, choice: choice, text: text)
           }
         }
-        .formStyle(.grouped)
       } else {
         ContentUnavailableView(
           "Question Not Found", systemImage: "questionmark.bubble",

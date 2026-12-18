@@ -38,6 +38,23 @@ extension Item {
     }
   }
 
+  /// Every proposal has the fixed project `ideas`, which means nothing to a person.
+  public var showsProject: Bool { kind != .proposal }
+
+  /// The line under the title in lists: kind, then project (or size and version for a proposal), risk and state.
+  public var rowSubtitle: String {
+    var parts = [kindLabel]
+    if kind == .proposal {
+      if let size = size?.label { parts.append(size) }
+      if let version { parts.append("v\(version)") }
+    } else if !project.isEmpty {
+      parts.append(project)
+    }
+    if risk == .high { parts.append(risk.label) }
+    if kind != .update { parts.append(stateLabel) }
+    return parts.joined(separator: " · ")
+  }
+
   public var stateLabel: String {
     switch state {
     case .open: "Open"
@@ -94,6 +111,27 @@ extension IdeaStatus {
     case .planned: "Planned"
     case .unknown: "Unknown"
     }
+  }
+}
+
+extension ProposalSize {
+  public var label: String? {
+    switch self {
+    case .small: "Small"
+    case .large: "Large"
+    case .unknown: nil
+    }
+  }
+}
+
+extension Idea {
+  public static let placeholderLabel = "Idea"
+
+  /// The words shown for an idea a proposal cites: its text, or a neutral placeholder while ideas load or when the id
+  /// is unknown. Never the raw id.
+  public static func label(for id: String, in ideas: [String: Idea]) -> String {
+    guard let text = ideas[id]?.text.trimmed, !text.isEmpty else { return placeholderLabel }
+    return text
   }
 }
 

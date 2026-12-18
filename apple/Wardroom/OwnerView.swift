@@ -29,8 +29,11 @@ struct OwnerView: View {
     .task { await model.briefing.poll() }
   }
 
+  // Both columns from launch: in iPad portrait the default hides the briefing behind a button, leaving an empty detail.
+  @State private var columns = NavigationSplitViewVisibility.all
+
   private var split: some View {
-    NavigationSplitView {
+    NavigationSplitView(columnVisibility: $columns) {
       BriefingList(selection: $selection)
         .navigationSplitViewColumnWidth(min: 260, ideal: 320)
     } detail: {
@@ -45,6 +48,7 @@ struct OwnerView: View {
         }
       }
     }
+    .navigationSplitViewStyle(.balanced)
   }
 }
 
@@ -58,7 +62,6 @@ struct BriefingList: View {
   var body: some View {
     content
       .navigationTitle("Briefing")
-      .refreshable { await store.refresh() }
       .settingsToolbar()
       .safeAreaInset(edge: .top) {
         if store.briefing != nil, let message = store.errorMessage {
@@ -89,11 +92,14 @@ struct BriefingList: View {
     }
   }
 
+  /// `.refreshable` sits on each List: applied to the conditional content around it, pull to refresh did not run.
   @ViewBuilder private func list(_ briefing: Briefing) -> some View {
     if let selection {
       List(selection: selection) { sections(briefing) }
+        .refreshable { await store.refresh() }
     } else {
       List { sections(briefing) }
+        .refreshable { await store.refresh() }
     }
   }
 
@@ -137,19 +143,10 @@ struct ItemRow: View {
       Text(item.displayTitle)
         .font(.body)
         .lineLimit(3)
-      HStack(spacing: 6) {
-        Label(item.kindLabel, systemImage: item.kindSymbol)
-        Text(item.project)
-        if item.risk == .high {
-          Label("High risk", systemImage: "exclamationmark.shield")
-        }
-        if item.kind != .update {
-          Text(item.stateLabel)
-        }
-      }
-      .font(.caption)
-      .foregroundStyle(.secondary)
-      .labelStyle(.titleAndIcon)
+      Label(item.rowSubtitle, systemImage: item.risk == .high ? "exclamationmark.shield" : item.kindSymbol)
+        .font(.caption)
+        .foregroundStyle(.secondary)
+        .labelStyle(.titleAndIcon)
     }
     .padding(.vertical, 2)
     .accessibilityElement(children: .combine)

@@ -11,11 +11,14 @@ struct ItemDetailView: View {
   var body: some View {
     Group {
       if let item = store.item(id: itemID) {
-        Form {
+        RevealingForm {
           if let message = store.errorMessage {
             Section {
               Label(message, systemImage: "exclamationmark.triangle")
             }
+          }
+          if item.kind == .proposal {
+            ProposalHeadline(item: item)
           }
           ItemHeader(item: item)
           switch item.kind {
@@ -27,7 +30,6 @@ struct ItemDetailView: View {
             Text("This app doesn't know how to show this kind of item yet.")
           }
         }
-        .formStyle(.grouped)
         .toolbar {
           ToolbarItem(placement: .primaryAction) {
             FeedbackMenu(item: item)
@@ -40,6 +42,10 @@ struct ItemDetailView: View {
       }
     }
     .navigationTitle(store.item(id: itemID)?.kindLabel ?? "Item")
+    #if os(iOS)
+      // A proposal's own title is the headline row, so the screen title stays small.
+      .navigationBarTitleDisplayMode(store.item(id: itemID)?.kind == .proposal ? .inline : .automatic)
+    #endif
     .task { await store.loadItem(id: itemID) }
   }
 }
@@ -49,7 +55,9 @@ struct ItemHeader: View {
 
   var body: some View {
     Section {
-      LabeledContent("Project", value: item.project)
+      if item.showsProject {
+        LabeledContent("Project", value: item.project)
+      }
       LabeledContent("Posted by", value: item.agent)
       LabeledContent("Status", value: item.stateLabel)
       if item.kind == .ask || item.kind == .tell {
@@ -140,8 +148,10 @@ struct TellDetail: View {
       Section {
         TextField("Note for the agent (optional)", text: $note, axis: .vertical)
           .lineLimit(2...6)
+          .revealsOnFocus("reverse-button", while: note)
         Button("Reverse Decision", role: .destructive) { confirming = true }
           .disabled(sending)
+          .id("reverse-button")
           .confirmationDialog("Reverse this decision?", isPresented: $confirming) {
             Button("Reverse", role: .destructive) {
               sending = true

@@ -7,10 +7,9 @@ struct ProposalDetail: View {
   @State private var shownIdea: IdeaReference?
 
   var body: some View {
-    TextSection(title: "Title", text: item.title)
     Section {
-      if let size = item.size {
-        LabeledContent("Size", value: size == .large ? "Large" : "Small")
+      if let size = item.size?.label {
+        LabeledContent("Size", value: size)
       }
       if let version = item.version {
         LabeledContent("Version", value: "\(version)")
@@ -23,7 +22,7 @@ struct ProposalDetail: View {
         Text("Nothing listed.").foregroundStyle(.secondary)
       }
       ForEach(Array(scope.enumerated()), id: \.offset) { _, entry in
-        ScopeRow(entry: entry) { shownIdea = IdeaReference(id: $0) }
+        ScopeRow(entry: entry, ideas: model.briefing.ideasByID) { shownIdea = IdeaReference(id: $0) }
       }
     }
     .task { await model.briefing.loadIdeas() }
@@ -51,12 +50,29 @@ struct ProposalDetail: View {
   }
 }
 
+/// The proposal's title as the screen's headline, above the metadata.
+struct ProposalHeadline: View {
+  let item: Item
+
+  var body: some View {
+    if let title = item.title, !title.isEmpty {
+      Section {
+        Text(title)
+          .font(.title2.weight(.semibold))
+          .textSelection(.enabled)
+          .accessibilityAddTraits(.isHeader)
+      }
+    }
+  }
+}
+
 struct IdeaReference: Identifiable {
   let id: String
 }
 
 struct ScopeRow: View {
   let entry: ScopeItem
+  let ideas: [String: Idea]
   let show: (String) -> Void
 
   var body: some View {
@@ -67,14 +83,18 @@ struct ScopeRow: View {
           .font(.caption).foregroundStyle(.secondary)
       }
       ForEach(entry.ideaIds, id: \.self) { id in
+        let label = Idea.label(for: id, in: ideas)
         Button {
           show(id)
         } label: {
-          Label(id, systemImage: "lightbulb")
+          Label(label, systemImage: "lightbulb")
             .font(.caption)
+            .lineLimit(2)
+            .truncationMode(.tail)
+            .multilineTextAlignment(.leading)
         }
         .buttonStyle(.borderless)
-        .accessibilityLabel("Show idea \(id)")
+        .accessibilityLabel("Show idea: \(label)")
       }
     }
   }
@@ -98,7 +118,7 @@ struct IdeaSheet: View {
         }
       }
       .formStyle(.grouped)
-      .navigationTitle(id)
+      .navigationTitle(Idea.placeholderLabel)
       .toolbar {
         ToolbarItem(placement: .confirmationAction) {
           Button("Done") { dismiss() }
@@ -144,6 +164,7 @@ struct ReviewControl: View {
           text: $text, axis: .vertical
         )
         .lineLimit(2...8)
+        .revealsOnFocus("review-actions-end", while: text)
         ForEach(actions, id: \.self) { action in
           Button(action.title, role: action == .decline ? .destructive : nil) {
             sending = true
@@ -153,6 +174,7 @@ struct ReviewControl: View {
             }
           }
           .disabled(sending || !action.canSubmit(text: text))
+          .id(action == actions.last ? "review-actions-end" : action.rawValue)
         }
       } header: {
         Text("Review version \(item.version ?? 1)")

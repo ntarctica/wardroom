@@ -113,6 +113,7 @@ struct AnswerControl: View {
     Section {
       TextField("Answer in your own words (optional with an option)", text: $draft.text, axis: .vertical)
         .lineLimit(2...8)
+        .revealsOnFocus("send-answer", while: draft.text)
       Button {
         sending = true
         Task {
@@ -127,6 +128,7 @@ struct AnswerControl: View {
         }
       }
       .disabled(!draft.canSubmit || sending)
+      .id("send-answer")
     } header: {
       Text("Your answer")
     } footer: {
