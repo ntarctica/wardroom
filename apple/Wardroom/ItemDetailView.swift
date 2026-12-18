@@ -11,11 +11,14 @@ struct ItemDetailView: View {
   var body: some View {
     Group {
       if let item = store.item(id: itemID) {
-        Form {
+        RevealingForm {
           if let message = store.errorMessage {
             Section {
               Label(message, systemImage: "exclamationmark.triangle")
             }
+          }
+          if item.kind == .proposal {
+            ProposalHeadline(item: item)
           }
           ItemHeader(item: item)
           switch item.kind {
@@ -27,7 +30,6 @@ struct ItemDetailView: View {
             Text("This app doesn't know how to show this kind of item yet.")
           }
         }
-        .formStyle(.grouped)
         .toolbar {
           ToolbarItem(placement: .primaryAction) {
             FeedbackMenu(item: item)
@@ -44,12 +46,81 @@ struct ItemDetailView: View {
   }
 }
 
+/// A grouped form that scrolls a row into view when a field in it gains focus, so on iPhone the field and the
+/// buttons under it stay above the keyboard. Rows opt in with `revealsOnFocus(_:while:)`.
+struct RevealingForm<Content: View>: View {
+  @ViewBuilder let content: Content
+
+  var body: some View {
+    ScrollViewReader { proxy in
+      Form { content }
+        .formStyle(.grouped)
+        .environment(
+          \.revealRow,
+          RowRevealer { id in
+            withAnimation { proxy.scrollTo(id, anchor: .bottom) }
+          })
+    }
+  }
+}
+
+/// Scrolls the enclosing `RevealingForm` to the row with an id. Does nothing outside one.
+struct RowRevealer: Equatable {
+  var scroll: @MainActor (String) -> Void = { _ in }
+
+  @MainActor func callAsFunction(_ id: String) { scroll(id) }
+
+  // The proxy a revealer captures stays valid for its reader's life, so any two compare equal and a new closure on
+  // each update does not invalidate the rows that read it.
+  static func == (_: Self, _: Self) -> Bool { true }
+}
+
+extension EnvironmentValues {
+  @Entry var revealRow = RowRevealer()
+}
+
+extension View {
+  /// On iOS, scrolls the row with id `target` into view when this field gains focus and while `value` changes.
+  func revealsOnFocus(_ target: String, while value: some Equatable) -> some View {
+    modifier(RevealOnFocus(target: target, value: value))
+  }
+}
+
+struct RevealOnFocus<Value: Equatable>: ViewModifier {
+  @Environment(\.revealRow) private var reveal
+  @FocusState private var focused: Bool
+  let target: String
+  let value: Value
+
+  func body(content: Content) -> some View {
+    #if os(iOS)
+      content
+        .focused($focused)
+        .onChange(of: focused) { _, isFocused in
+          guard isFocused else { return }
+          // Wait for the keyboard to finish appearing so the scroll accounts for its height.
+          Task {
+            try? await Task.sleep(for: .milliseconds(350))
+            reveal(target)
+          }
+        }
+        .onChange(of: value) {
+          if focused { reveal(target) }
+        }
+    #else
+      content
+    #endif
+  }
+}
+
 struct ItemHeader: View {
   let item: Item
 
   var body: some View {
     Section {
-      LabeledContent("Project", value: item.project)
+      if item.showsProject {
+        LabeledContent("Project", value: item.project)
+      }
       LabeledContent("Posted by", value: item.agent)
       LabeledContent("Status", value: item.stateLabel)
       if item.kind == .ask || item.kind == .tell {
@@ -140,8 +211,10 @@ struct TellDetail: View {
       Section {
         TextField("Note for the agent (optional)", text: $note, axis: .vertical)
           .lineLimit(2...6)
+          .revealsOnFocus("reverse-button", while: note)
         Button("Reverse Decision", role: .destructive) { confirming = true }
           .disabled(sending)
+          .id("reverse-button")
           .confirmationDialog("Reverse this decision?", isPresented: $confirming) {
             Button("Reverse", role: .destructive) {
               sending = true

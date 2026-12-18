@@ -73,4 +73,45 @@ import Testing
     #expect(ServerURL.parse("") == nil)
     #expect(ServerURL.parse("ftp://x") == nil)
   }
+
+  @Test func ideaLabelShowsTextOrPlaceholder() throws {
+    let idea = try WardroomJSON.decoder.decode(Idea.self, from: Data(Examples.idea.utf8))
+    let ideas = [idea.id: idea]
+    #expect(Idea.label(for: "idea_0123456789abcdef", in: ideas) == "Let people queue for full slots.")
+    #expect(Idea.label(for: "idea_ffffffffffffffff", in: ideas) == "Idea")
+    #expect(Idea.label(for: "idea_0123456789abcdef", in: [:]) == "Idea")
+    var blank = idea
+    blank.text = "  \n"
+    #expect(Idea.label(for: blank.id, in: [blank.id: blank]) == "Idea")
+  }
+
+  @Test func rowSubtitleByKind() throws {
+    let ask = try item(Examples.ask)
+    #expect(ask.rowSubtitle == "Question · slot-booking · High risk · Answered")
+    #expect(try item(Examples.tell).rowSubtitle == "Decision · slot-booking · Reversed")
+    #expect(try item(Examples.update).rowSubtitle == "Update · docs")
+    #expect(try item(Examples.proposal).rowSubtitle == "Proposal · Small · v2 · Changes requested")
+  }
+
+  @Test func proposalSubtitleSkipsMissingSizeAndVersion() throws {
+    var proposal = try item(Examples.proposal)
+    proposal.size = .large
+    proposal.state = .pending
+    #expect(proposal.rowSubtitle == "Proposal · Large · v2 · Pending")
+    proposal.size = nil
+    proposal.version = nil
+    #expect(proposal.rowSubtitle == "Proposal · Pending")
+  }
+
+  @Test func projectIsHiddenOnlyForProposals() throws {
+    #expect(try item(Examples.ask).showsProject)
+    #expect(try item(Examples.update).showsProject)
+    #expect(try !item(Examples.proposal).showsProject)
+  }
+
+  @Test func proposalSizeLabels() {
+    #expect(ProposalSize.small.label == "Small")
+    #expect(ProposalSize.large.label == "Large")
+    #expect(ProposalSize.unknown.label == nil)
+  }
 }
