@@ -1,0 +1,109 @@
+# Managed by agentkit. Do not edit.
+name: agentkit
+
+# Pull requests run only the cheap checks. verbs/contract and verbs/audit run in the pre-push hook on every push,
+# and on demand in agentkit-full.yml.
+# This workflow runs only when the PR head changes. Events that change only the description, labels or reviews do
+# not start it, so they create no check runs: the `gate` result for the head commit stands. A job skipped by an
+# `if` would instead report a skipped check, which counts as passing and replaces a failure.
+# The policy job runs on every PR event and review, from agentkit-policy.yml.
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+
+# A new push cancels the older run for the same PR. `gate` still reports for the cancelled run (always()), as a
+# failure on the superseded commit, never as skipped.
+concurrency:
+  group: agentkit-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  checks:
+    # No `if`: in the PR workflow a skipped job would report a skipped check, which counts as passing.
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: jdx/mise-action@v2
+      # Rust: cold compiles dominate verbs/check. Pinned to a commit (v2.9.3): third-party code in CI.
+      # A cache failure (for example no Rust toolchain on PATH) must not fail the gate.
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        if: hashFiles('Cargo.lock') != ''
+        continue-on-error: true
+      - name: verify managed files
+        run: |
+          # agentkit checks itself with its own checkout; other projects use the pinned release.
+          if [ -f bin/agentkit.js ] && grep -q '"name": "agentkit"' package.json 2>/dev/null; then
+            node bin/agentkit.js verify
+          else
+            mise x node@lts -- npx -y github:ntarctica/agentkit#90b28adc7fb6eda30cfcb4a32395a7ac4cd56990 verify
+          fi
+      - name: dependency policy
+        run: |
+          if [ -f .agentkit/bin/deps.ts ]; then
+            mise x node@lts -- node .agentkit/bin/deps.ts check
+          fi
+      - name: code shape
+        run: |
+          if [ -f .agentkit/bin/shape.ts ]; then
+            mise x node@lts -- node .agentkit/bin/shape.ts check
+          fi
+      - name: cargo lockfile
+        run: |
+          if [ -f Cargo.toml ]; then
+            if command -v cargo >/dev/null 2>&1; then
+              cargo metadata --locked --format-version 1 >/dev/null
+            else
+              mise x rust@stable -- cargo metadata --locked --format-version 1 >/dev/null
+            fi
+          fi
+      - name: verbs/check
+        run: |
+          if grep -q 'agentkit: unimplemented' verbs/check; then
+            echo "::warning::verbs/check is a stub; skipped"
+          else
+            verbs/check
+          fi
+      - name: prose
+        run: |
+          files=""
+          for f in AGENTS.md .agentkit/project.md README.md; do
+            [ -f "$f" ] && files="$files $f"
+          done
+          mise x vale@latest -- vale $files
+
+  gate:
+    # The required check. `always()`: without it a failed `checks` skips this job, and a skipped required check
+    # counts as passing.
+    # Then the dependency audit, on this job's fresh runner: only pinned actions and the managed deps.ts run here
+    # (`checks` has verified managed files), with an empty environment, from outside the checkout, comparing
+    # the PR's head commit with its merge base on main. The PR's base branch is not used, so retargeting a PR
+    # cannot change the verdict.
+    if: always()
+    needs: checks
+    runs-on: ubuntu-latest
+    steps:
+      - name: checks passed
+        run: |
+          if [ "${{ needs.checks.result }}" != success ]; then
+            echo "::error::checks: ${{ needs.checks.result }}"
+            exit 1
+          fi
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          path: pr
+          # The head commit, not the merge with the PR's base branch, which a retarget would change.
+          ref: ${{ github.event.pull_request.head.sha }}
+          # All branches: the base is the merge base with main.
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 26
+      - name: dependency audit
+        run: |
+          base=$(git -C pr merge-base origin/main HEAD)
+          cd "$RUNNER_TEMP"
+          env -i PATH="$PATH" HOME="$HOME" CI=true AGENTKIT_BASE="$base" node "$GITHUB_WORKSPACE/pr/.agentkit/bin/deps.ts" audit --changed
