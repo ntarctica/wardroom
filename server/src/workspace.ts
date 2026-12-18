@@ -45,19 +45,20 @@ export class Workspace extends DurableObject<Env> {
       return handleMcp(request, { db: this.#db, waiters: this.#waiters, agent: agentLabel(url), retryScope: '' });
     }
     if (url.pathname.startsWith(API)) {
-      const ctx = this.#context(request, url, false, undefined);
+      const ctx = this.#context(request, url, requestClock(this.env, request), undefined);
       return handleRest(request, ctx, url.pathname.slice(API.length));
     }
     return restError(404, 'not_found', `no route ${url.pathname}`);
   }
 
-  #context(request: Request, url: URL, hosted: boolean, caller: DeviceCaller | undefined): RestContext {
+  /** `caller` is undefined in local mode and for setup and join. */
+  #context(request: Request, url: URL, clock: number, caller: DeviceCaller | undefined): RestContext {
     return {
       db: this.#db,
       waiters: this.#waiters,
-      hosted,
+      hosted: !isLocal(this.env),
       caller,
-      clock: requestClock(this.env, request),
+      clock,
       origin: url.origin,
       setupCode: this.env.WARDROOM_SETUP_CODE,
       group: clientGroup(request.headers.get('cf-connecting-ip')),
@@ -66,7 +67,8 @@ export class Workspace extends DurableObject<Env> {
 
   /** The hosted order after Origin and path: credential (401), Content-Type (415), rate limit (429), then the API. */
   async #hosted(request: Request, url: URL): Promise<Response> {
-    const at = iso(requestClock(this.env, request));
+    const clock = requestClock(this.env, request);
+    const at = iso(clock);
     const authorization = request.headers.get('authorization');
     if (url.pathname === '/mcp') {
       const agent = await authenticateAgent(this.#db, authorization, at);
@@ -82,7 +84,7 @@ export class Workspace extends DurableObject<Env> {
     if (!open && !caller) return unauthorized();
     const refused = unsupportedType(request);
     if (refused) return refused;
-    const ctx = this.#context(request, url, true, caller);
+    const ctx = this.#context(request, url, clock, caller);
     if (open && rateLimited(this.#db, ctx.group, ctx.clock)) return rateLimitedResponse();
     return handleRest(request, ctx, path);
   }
