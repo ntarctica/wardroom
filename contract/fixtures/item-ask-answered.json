@@ -1,0 +1,43 @@
+{
+  "id": "itm_0000000000000001",
+  "kind": "ask",
+  "project": "slot-booking",
+  "agent": "Claude Code",
+  "risk": "low",
+  "state": "answered",
+  "createdAt": "2026-01-01T00:00:00.000Z",
+  "updatedAt": "2026-01-01T00:00:00.000Z",
+  "feedback": [
+    "unclear"
+  ],
+  "to": "owner",
+  "question": "Which calendar should bookings use?",
+  "context": "Bookings need a calendar to check free slots.",
+  "options": [
+    {
+      "id": "a",
+      "label": "Google Calendar",
+      "consequence": "Needs OAuth."
+    },
+    {
+      "id": "b",
+      "label": "iCloud",
+      "consequence": "Needs CalDAV."
+    }
+  ],
+  "recommendation": {
+    "option": "a",
+    "reason": "Most users have it."
+  },
+  "evidence": [
+    "Survey: 60% use Google."
+  ],
+  "dependsOn": [],
+  "unknowns": "",
+  "ifUnanswered": "Use Google Calendar.",
+  "answer": {
+    "choice": "a",
+    "text": "Go with Google.",
+    "at": "2026-01-01T00:00:00.000Z"
+  }
+}

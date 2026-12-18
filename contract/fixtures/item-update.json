@@ -1,0 +1,13 @@
+{
+  "id": "itm_0000000000000001",
+  "kind": "update",
+  "project": "slot-booking",
+  "agent": "Claude Code",
+  "risk": "low",
+  "state": "posted",
+  "createdAt": "2026-01-01T00:00:00.000Z",
+  "updatedAt": "2026-01-01T00:00:00.000Z",
+  "feedback": [],
+  "summary": "Stuck on CalDAV.",
+  "link": "https://example.com/pr/2"
+}

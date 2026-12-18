@@ -1,0 +1,182 @@
+{
+  "needsYou": [
+    {
+      "id": "itm_0000000000000001",
+      "kind": "ask",
+      "project": "payments",
+      "agent": "Claude Code",
+      "risk": "high",
+      "state": "open",
+      "createdAt": "2026-01-01T00:00:00.000Z",
+      "updatedAt": "2026-01-01T00:00:00.000Z",
+      "feedback": [],
+      "to": "owner",
+      "question": "Should refunds retry automatically?",
+      "context": "Bookings need a calendar to check free slots.",
+      "options": [
+        {
+          "id": "a",
+          "label": "Google Calendar",
+          "consequence": "Needs OAuth."
+        },
+        {
+          "id": "b",
+          "label": "iCloud",
+          "consequence": "Needs CalDAV."
+        }
+      ],
+      "recommendation": {
+        "option": "a",
+        "reason": "Most users have it."
+      },
+      "evidence": [],
+      "dependsOn": [
+        "itm_0000000000000002"
+      ],
+      "unknowns": "Provider retry limits.",
+      "ifUnanswered": "Use Google Calendar.",
+      "answer": null
+    },
+    {
+      "id": "itm_0000000000000003",
+      "kind": "proposal",
+      "project": "ideas",
+      "agent": "Claude Code",
+      "risk": "low",
+      "state": "pending",
+      "createdAt": "2026-01-01T00:00:00.000Z",
+      "updatedAt": "2026-01-01T00:00:00.000Z",
+      "feedback": [],
+      "title": "Reminders before bookings",
+      "size": "small",
+      "problem": "People forget their bookings.",
+      "inScope": [
+        {
+          "text": "Remind an hour before.",
+          "ideaIds": [
+            "idea_0000000000000001"
+          ],
+          "addedByAgent": false
+        },
+        {
+          "text": "Snooze for ten minutes.",
+          "ideaIds": [
+            "idea_0000000000000002"
+          ],
+          "addedByAgent": false
+        },
+        {
+          "text": "Settings toggle.",
+          "ideaIds": [],
+          "addedByAgent": true
+        }
+      ],
+      "outOfScope": [],
+      "design": "A scheduled job sends one notification per booking.",
+      "openDecisions": [],
+      "done": "A booking an hour away triggers one notification.",
+      "version": 2,
+      "ideaIds": [
+        "idea_0000000000000001",
+        "idea_0000000000000002"
+      ],
+      "reviews": [
+        {
+          "action": "comment",
+          "version": 1,
+          "text": "Add snooze.",
+          "at": "2026-01-01T00:00:00.000Z"
+        }
+      ]
+    }
+  ],
+  "decidedWithoutYou": [
+    {
+      "id": "itm_0000000000000004",
+      "kind": "tell",
+      "project": "payments",
+      "agent": "Claude Code",
+      "risk": "low",
+      "state": "reversed",
+      "createdAt": "2026-01-01T00:00:00.000Z",
+      "updatedAt": "2026-01-01T00:00:00.000Z",
+      "feedback": [],
+      "decision": "Round to cents.",
+      "rejected": [],
+      "reason": "Avoids daylight saving bugs.",
+      "reversal": {
+        "text": "Keep full precision.",
+        "at": "2026-01-01T00:00:00.000Z"
+      }
+    },
+    {
+      "id": "itm_0000000000000005",
+      "kind": "tell",
+      "project": "slot-booking",
+      "agent": "Claude Code",
+      "risk": "low",
+      "state": "active",
+      "createdAt": "2026-01-01T00:00:00.000Z",
+      "updatedAt": "2026-01-01T00:00:00.000Z",
+      "feedback": [],
+      "decision": "Store times in UTC.",
+      "rejected": [
+        "Local time"
+      ],
+      "reason": "Avoids daylight saving bugs.",
+      "reversal": null
+    }
+  ],
+  "whatChanged": [
+    {
+      "project": "slot-booking",
+      "items": [
+        {
+          "id": "itm_0000000000000006",
+          "kind": "update",
+          "project": "slot-booking",
+          "agent": "Claude Code",
+          "risk": "low",
+          "state": "posted",
+          "createdAt": "2026-01-01T00:00:00.000Z",
+          "updatedAt": "2026-01-01T00:00:00.000Z",
+          "feedback": [],
+          "summary": "Stuck on CalDAV.",
+          "link": "https://example.com/pr/2"
+        },
+        {
+          "id": "itm_0000000000000007",
+          "kind": "update",
+          "project": "slot-booking",
+          "agent": "Claude Code",
+          "risk": "low",
+          "state": "posted",
+          "createdAt": "2026-01-01T00:00:00.000Z",
+          "updatedAt": "2026-01-01T00:00:00.000Z",
+          "feedback": [],
+          "summary": "Form ships.",
+          "link": null
+        }
+      ]
+    },
+    {
+      "project": "payments",
+      "items": [
+        {
+          "id": "itm_0000000000000008",
+          "kind": "update",
+          "project": "payments",
+          "agent": "Claude Code",
+          "risk": "low",
+          "state": "posted",
+          "createdAt": "2026-01-01T00:00:00.000Z",
+          "updatedAt": "2026-01-01T00:00:00.000Z",
+          "feedback": [],
+          "summary": "Refund page done.",
+          "link": null
+        }
+      ]
+    }
+  ],
+  "generatedAt": "2026-01-01T00:00:00.000Z"
+}

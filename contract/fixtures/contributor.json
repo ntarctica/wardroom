@@ -1,0 +1,57 @@
+{
+  "ideas": [
+    {
+      "id": "idea_0000000000000001",
+      "text": "Let people snooze reminders.",
+      "status": "in_proposal",
+      "createdAt": "2026-01-01T00:00:00.000Z"
+    },
+    {
+      "id": "idea_0000000000000002",
+      "text": "Remind people before their booking.",
+      "status": "in_proposal",
+      "createdAt": "2026-01-01T00:00:00.000Z"
+    }
+  ],
+  "questions": [
+    {
+      "id": "itm_0000000000000001",
+      "kind": "ask",
+      "project": "slot-booking",
+      "agent": "Claude Code",
+      "risk": "low",
+      "state": "answered",
+      "createdAt": "2026-01-01T00:00:00.000Z",
+      "updatedAt": "2026-01-01T00:00:00.000Z",
+      "feedback": [],
+      "to": "contributor",
+      "question": "How long should snooze be?",
+      "context": "Bookings need a calendar to check free slots.",
+      "options": [
+        {
+          "id": "a",
+          "label": "Google Calendar",
+          "consequence": "Needs OAuth."
+        },
+        {
+          "id": "b",
+          "label": "iCloud",
+          "consequence": "Needs CalDAV."
+        }
+      ],
+      "recommendation": {
+        "option": "a",
+        "reason": "Most users have it."
+      },
+      "evidence": [],
+      "dependsOn": [],
+      "unknowns": "",
+      "ifUnanswered": "Use Google Calendar.",
+      "answer": {
+        "choice": "b",
+        "text": "Ten minutes.",
+        "at": "2026-01-01T00:00:00.000Z"
+      }
+    }
+  ]
+}

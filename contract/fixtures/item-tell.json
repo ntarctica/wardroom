@@ -1,0 +1,17 @@
+{
+  "id": "itm_0000000000000001",
+  "kind": "tell",
+  "project": "slot-booking",
+  "agent": "Claude Code",
+  "risk": "low",
+  "state": "active",
+  "createdAt": "2026-01-01T00:00:00.000Z",
+  "updatedAt": "2026-01-01T00:00:00.000Z",
+  "feedback": [],
+  "decision": "Store times in UTC.",
+  "rejected": [
+    "Local time"
+  ],
+  "reason": "Avoids daylight saving bugs.",
+  "reversal": null
+}
