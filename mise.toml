@@ -1,3 +1,3 @@
 [tools]
-# Required: node runs .agentkit/bin/deps.ts (dependency policy). Pin other project toolchains here.
+# Required: node runs .agentkit/bin/deps.ts (dependency policy) and the server toolchain. Swift comes from Xcode.
 node = "26"

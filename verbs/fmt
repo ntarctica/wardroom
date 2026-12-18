@@ -1,3 +1,12 @@
 #!/bin/sh
-echo "agentkit: unimplemented verbs/fmt" >&2
-exit 1
+# Format in place; --check exits 1 if anything is unformatted.
+set -e
+. "$(dirname "$0")/lib/env.sh"
+if [ "${1:-}" = --check ]; then
+  biome format .
+  if $apple && [ -d apple ]; then xcrun swift-format lint --strict --recursive apple; fi
+else
+  biome format --write .
+  if $apple && [ -d apple ]; then xcrun swift-format format --in-place --recursive apple; fi
+fi
+echo "fmt: ok"
