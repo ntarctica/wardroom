@@ -36,7 +36,8 @@ enum AuthExamples {
 
   static let deviceInvitation = #"""
     {"id": "inv_1111111111111111", "kind": "device", "role": null, "personId": "per_0123456789abcdef",
-     "createdBy": "per_0123456789abcdef", "createdAt": "2026-12-18T15:04:05.123Z",
+     "createdBy": "per_0123456789abcdef", "createdByDevice": "dev_0123456789abcdef",
+     "createdAt": "2026-12-18T15:04:05.123Z",
      "expiresAt": "2026-12-25T15:04:05.123Z"}
     """#
 
@@ -46,7 +47,8 @@ enum AuthExamples {
     """#
 
   static let agentKey = #"""
-    {"id": "key_0123456789abcdef", "label": "Claude Code", "createdAt": "2026-12-18T15:04:05.123Z",
+    {"id": "key_0123456789abcdef", "label": "Claude Code", "createdByDevice": "dev_0123456789abcdef",
+     "createdAt": "2026-12-18T15:04:05.123Z",
      "lastUsedAt": "2026-12-18T16:00:00.000Z", "revokedAt": null}
     """#
 

@@ -23,8 +23,10 @@ import Testing
     #expect(store.members[0].devices.map(\.label) == ["Phone"])
     #expect(store.members[0].agentKeys.first?.lastUsedAt != nil)
     #expect(store.members[0].agentKeys.first?.key == nil)
+    #expect(store.members[0].agentKeys.first?.createdByDevice == "dev_0123456789abcdef")
     #expect(store.members[1].revokedAt != nil)
     #expect(store.invitations.map(\.kind) == [.device])
+    #expect(store.invitations.first?.createdByDevice == "dev_0123456789abcdef")
     #expect(store.errorMessage == nil)
   }
 
@@ -33,6 +35,8 @@ import Testing
     await transport.enqueue(201, AuthExamples.personInvitation)
     let invitation = try #require(await store.invitePerson(role: .contributor))
     #expect(invitation.code == "ABCD2345")
+    // Invitations from servers before createdByDevice still decode.
+    #expect(invitation.createdByDevice == nil)
     #expect(invitation.link?.hasPrefix("wardroom://join?") == true)
     #expect(await transport.paths().first == "POST /api/v1/invitations")
     let body = try jsonBody(await transport.requests[0])

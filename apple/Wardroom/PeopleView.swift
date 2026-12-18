@@ -91,8 +91,9 @@ struct PeopleView: View {
             revokeButton(
               RevokeRequest(
                 target: .device(device.id), title: "Revoke \(device.label)?",
-                message: device.id == me?.device.id
-                  ? "This device is signed out at once." : "That device is signed out at once.",
+                message: (device.id == me?.device.id
+                  ? "This device is signed out at once. " : "That device is signed out at once. ")
+                  + "Also revokes the agent keys and cancels the invitations created on this device.",
                 button: "Revoke Device"))
           }
         }

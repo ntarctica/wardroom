@@ -34,6 +34,8 @@ public struct Device: Codable, Hashable, Sendable, Identifiable {
 public struct AgentKey: Codable, Hashable, Sendable, Identifiable {
   public var id: String
   public var label: String
+  /// The device it was created on; nil from older servers and for keys created before it was recorded.
+  public var createdByDevice: String?
   public var createdAt: Date
   public var lastUsedAt: Date?
   public var revokedAt: Date?
@@ -52,6 +54,8 @@ public struct Invitation: Codable, Hashable, Sendable, Identifiable {
   public var role: Role?
   public var personId: String?
   public var createdBy: String
+  /// The device it was created on; nil from older servers and for invitations created before it was recorded.
+  public var createdByDevice: String?
   public var createdAt: Date
   public var expiresAt: Date
   /// Present only in the answer that created it.
