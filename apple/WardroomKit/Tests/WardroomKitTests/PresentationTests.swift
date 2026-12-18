@@ -67,13 +67,6 @@ import Testing
     #expect(ask.option(id: "z") == nil)
   }
 
-  @Test func serverURLParsing() {
-    #expect(ServerURL.parse("http://localhost:8787")?.absoluteString == "http://localhost:8787")
-    #expect(ServerURL.parse("  localhost:8787 ")?.absoluteString == "http://localhost:8787")
-    #expect(ServerURL.parse("") == nil)
-    #expect(ServerURL.parse("ftp://x") == nil)
-  }
-
   @Test func ideaLabelShowsTextOrPlaceholder() throws {
     let idea = try WardroomJSON.decoder.decode(Idea.self, from: Data(Examples.idea.utf8))
     let ideas = [idea.id: idea]

@@ -13,9 +13,22 @@ public struct URLSessionTransport: HTTPTransport {
   }
 
   public func send(_ request: URLRequest) async throws -> (Data, HTTPURLResponse) {
-    let (data, response) = try await session.data(for: request)
+    let (data, response) = try await session.data(for: request, delegate: NoRedirects.shared)
     guard let http = response as? HTTPURLResponse else { throw URLError(.badServerResponse) }
     return (data, http)
+  }
+}
+
+/// The API never redirects. Refusing redirects keeps a request, and its Authorization header, at the origin the
+/// client chose; the 3xx comes back as an error.
+final class NoRedirects: NSObject, URLSessionTaskDelegate, Sendable {
+  static let shared = NoRedirects()
+
+  func urlSession(
+    _ session: URLSession, task: URLSessionTask, willPerformHTTPRedirection response: HTTPURLResponse,
+    newRequest request: URLRequest
+  ) async -> URLRequest? {
+    nil
   }
 }
 
@@ -36,11 +49,20 @@ public enum APIError: Error, Equatable, Sendable {
 /// Async client for the REST endpoints in docs/api.md.
 public struct APIClient: Sendable {
   public let baseURL: URL
+  /// Sent only on requests to the credential's own origin.
+  public let credential: DeviceCredential?
   let transport: any HTTPTransport
+  /// Called when the server answers 401, before the error is thrown.
+  let onUnauthorized: (@Sendable () async -> Void)?
 
-  public init(baseURL: URL, transport: any HTTPTransport = URLSessionTransport()) {
+  public init(
+    baseURL: URL, credential: DeviceCredential? = nil, transport: any HTTPTransport = URLSessionTransport(),
+    onUnauthorized: (@Sendable () async -> Void)? = nil
+  ) {
     self.baseURL = baseURL
+    self.credential = credential
     self.transport = transport
+    self.onUnauthorized = onUnauthorized
   }
 
   public func briefing() async throws(APIError) -> Briefing {
@@ -51,12 +73,18 @@ public struct APIClient: Sendable {
     try await get("items/\(id)")
   }
 
-  public func answer(id: String, choice: String?, text: String?) async throws(APIError) -> Item {
+  /// `nonce` and `signature` are for a high-risk ask on a hosted server; see `challenge(id:)`.
+  public func answer(
+    id: String, choice: String?, text: String?, nonce: String? = nil, signature: String? = nil
+  ) async throws(APIError) -> Item {
     struct Body: Encodable {
       var choice: String?
       var text: String?
+      var nonce: String?
+      var signature: String?
     }
-    return try await post("items/\(id)/answer", Body(choice: choice, text: text))
+    return try await post(
+      "items/\(id)/answer", Body(choice: choice, text: text, nonce: nonce, signature: signature))
   }
 
   public func reverse(id: String, text: String?) async throws(APIError) -> Item {
@@ -93,14 +121,14 @@ public struct APIClient: Sendable {
     baseURL.appending(path: "api/v1").appending(path: path)
   }
 
-  private func get<T: Decodable>(_ path: String) async throws(APIError) -> T {
+  func get<T: Decodable>(_ path: String) async throws(APIError) -> T {
     var request = URLRequest(url: url(path))
     request.httpMethod = "GET"
     request.setValue("application/json", forHTTPHeaderField: "Accept")
     return try await perform(request)
   }
 
-  private func post<T: Decodable>(_ path: String, _ body: some Encodable) async throws(APIError) -> T {
+  func post<T: Decodable>(_ path: String, _ body: some Encodable) async throws(APIError) -> T {
     var request = URLRequest(url: url(path))
     request.httpMethod = "POST"
     request.setValue("application/json", forHTTPHeaderField: "Accept")
@@ -115,6 +143,10 @@ public struct APIClient: Sendable {
   }
 
   private func perform<T: Decodable>(_ request: URLRequest) async throws(APIError) -> T {
+    var request = request
+    if let credential, let url = request.url, ServerOrigin(url: url) == credential.origin {
+      request.setValue("Bearer \(credential.token)", forHTTPHeaderField: "Authorization")
+    }
     let data: Data
     let response: HTTPURLResponse
     do {
@@ -122,6 +154,7 @@ public struct APIClient: Sendable {
     } catch {
       throw .unreachable(error.localizedDescription)
     }
+    if response.statusCode == 401 { await onUnauthorized?() }
     guard (200..<300).contains(response.statusCode) else {
       if let body = try? WardroomJSON.decoder.decode(ErrorBody.self, from: data) {
         throw .server(status: response.statusCode, code: body.error.code, message: body.error.message)
