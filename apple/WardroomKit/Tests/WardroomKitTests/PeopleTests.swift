@@ -97,17 +97,11 @@ import Testing
 @Suite struct AgentSetupTests {
   let setup = AgentSetup(origin: AuthExamples.origin, key: "wda_KEY")
 
-  @Test func claudeCodeWithAnEnvironmentVariable() {
+  /// The shell expands a variable inside double quotes before Claude Code sees it, so an environment-variable form
+  /// would store the key just the same; the app offers only the plain command.
+  @Test func claudeCodeCommand() {
     #expect(
-      setup.claudeCode == """
-        export WARDROOM_KEY=wda_KEY
-        claude mcp add --transport http wardroom https://w.example.dev/mcp --header "Authorization: Bearer ${WARDROOM_KEY}"
-        """)
-  }
-
-  @Test func claudeCodeInline() {
-    #expect(
-      setup.claudeCodeInline
+      setup.claudeCode
         == #"claude mcp add --transport http wardroom https://w.example.dev/mcp --header "Authorization: Bearer wda_KEY""#
     )
   }

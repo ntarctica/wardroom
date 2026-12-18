@@ -102,15 +102,9 @@ public struct AgentSetup: Equatable, Sendable {
 
   public var exportLine: String { "export WARDROOM_KEY=\(key)" }
 
-  /// The key in an environment variable, so the `claude mcp add` line itself holds no secret.
+  /// Claude Code saves the header, key included, in its configuration file. A `${WARDROOM_KEY}` reference would not
+  /// avoid that: the shell expands it inside double quotes before Claude Code runs.
   public var claudeCode: String {
-    """
-    \(exportLine)
-    claude mcp add --transport http wardroom \(mcpURL) --header "Authorization: Bearer ${WARDROOM_KEY}"
-    """
-  }
-
-  public var claudeCodeInline: String {
     #"claude mcp add --transport http wardroom \#(mcpURL) --header "Authorization: Bearer \#(key)""#
   }
 

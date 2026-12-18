@@ -144,10 +144,9 @@ struct AgentKeySetup: View {
     } header: {
       Text("Claude Code")
     } footer: {
-      Text("Run in a terminal. The key stays in an environment variable instead of the command line.")
-    }
-    Section("Claude Code, key inline") {
-      Snippet(text: setup.claudeCodeInline)
+      Text(
+        "Run in a terminal on the Mac where you use Claude Code. Claude Code stores the key in its configuration file "
+          + "on that Mac.")
     }
     Section {
       Snippet(text: setup.exportLine)
