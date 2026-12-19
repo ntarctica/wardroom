@@ -63,6 +63,39 @@ import Testing
     let link = try JoinLink.parse(url).get()
     #expect(link.server == AuthExamples.origin)
     #expect(link.code == "ABCD2345")
+    #expect(link.kind == .join)
+  }
+
+  @Test func setupLinkKeepsTheCodeExactly() throws {
+    let code = "Ab3d-_Ef6hIj9kLm2nOp5qRs8tUv1wXy4zAb3dEf6hI"
+    #expect(code.count == 43)
+    let url = URL(string: "wardroom://setup?server=https%3A%2F%2Fw.example.dev&code=\(code)")!
+    let link = try JoinLink.parse(url).get()
+    #expect(link == JoinLink(server: AuthExamples.origin, code: code, kind: .setUp))
+  }
+
+  @Test func setupLinkAcceptsALoopbackServer() throws {
+    let code = String(repeating: "a", count: 43)
+    let url = URL(string: "wardroom://setup?server=http%3A%2F%2Flocalhost%3A8787&code=\(code)")!
+    let link = try JoinLink.parse(url).get()
+    #expect(link.server.description == "http://localhost:8787")
+    #expect(link.kind == .setUp)
+    #expect(link.code == code)
+  }
+
+  @Test func setupLinkRefusesPlainHTTPToAnotherHost() {
+    let url = URL(
+      string: "wardroom://setup?server=http%3A%2F%2Fw.example.dev&code=\(String(repeating: "a", count: 43))")!
+    #expect(throws: JoinLinkError.server(.insecure)) { try JoinLink.parse(url).get() }
+  }
+
+  @Test func setupLinkWithoutACodeIsRefused() {
+    #expect(throws: JoinLinkError.missingCode) {
+      try JoinLink.parse(URL(string: "wardroom://setup?server=https%3A%2F%2Fw.example.dev&code=%20")!).get()
+    }
+    #expect(throws: JoinLinkError.missingCode) {
+      try JoinLink.parse(URL(string: "wardroom://SETUP?server=https%3A%2F%2Fw.example.dev")!).get()
+    }
   }
 
   @Test func refusesPlainHTTPServer() {

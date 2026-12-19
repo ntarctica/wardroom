@@ -3,6 +3,8 @@ import WardroomKit
 
 #if os(iOS)
   import UIKit
+#elseif os(macOS)
+  import AppKit
 #endif
 
 /// Sign-in: one screen for joining with an invitation code, setting up a new workspace with the setup code, or
@@ -17,7 +19,7 @@ struct JoinView: View {
 
   @Environment(AppModel.self) private var model
   @Environment(\.dismiss) private var dismiss
-  /// Set when opened from an invitation link; fills the server and code.
+  /// Set when opened from an invitation or setup link; fills the server and code.
   var link: JoinLink?
   /// In a sheet: close once signed in.
   var isSheet = false
@@ -25,6 +27,8 @@ struct JoinView: View {
   @State private var server = ""
   @State private var code = ""
   @State private var name = ""
+  /// The code came from a setup link and is held without being shown. Cleared only by the person.
+  @State private var codeHidden = false
   /// The code fields are showing for a loopback server: it refused without credentials, or a code was entered.
   /// Stays set until the server changes, so the field being typed in never disappears.
   @State private var codeExpected = false
@@ -52,8 +56,20 @@ struct JoinView: View {
       }
       if showsCode {
         Section {
-          TextField("Code", text: $code, prompt: Text("Invitation or setup code"))
-            .codeField()
+          if codeHidden {
+            LabeledContent {
+              Button("Clear") {
+                codeHidden = false
+                code = ""
+              }
+            } label: {
+              Text("Setup code")
+              Text("From the deploy script")
+            }
+          } else {
+            TextField("Code", text: $code, prompt: Text("Invitation or setup code"))
+              .codeField()
+          }
           TextField("Your name", text: $name)
             .textContentType(.name)
             .revealsOnFocus("join-submit", while: name)
@@ -73,7 +89,7 @@ struct JoinView: View {
         }
       }
     }
-    .navigationTitle(link == nil ? "Wardroom" : "Invitation")
+    .navigationTitle(title)
     .toolbar {
       if isSheet {
         ToolbarItem(placement: .cancellationAction) {
@@ -105,10 +121,23 @@ struct JoinView: View {
       if !code.isEmpty { codeExpected = true }
     }
     .onAppear {
-      if let link {
-        server = link.server.description
-        code = link.code
-      }
+      guard let link else { return }
+      let prefill = SignInPrefill(link: link)
+      server = prefill.server
+      code = prefill.code
+      codeHidden = prefill.hidesCode
+      #if os(macOS)
+        // The first owner is usually the person deploying from this Mac.
+        if link.kind == .setUp, name.isEmpty { name = NSFullUserName() }
+      #endif
+    }
+  }
+
+  private var title: String {
+    switch link?.kind {
+    case nil: "Wardroom"
+    case .join: "Invitation"
+    case .setUp: "Set Up"
     }
   }
 

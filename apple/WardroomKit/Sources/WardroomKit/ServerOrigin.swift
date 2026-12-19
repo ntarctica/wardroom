@@ -98,24 +98,35 @@ public enum JoinLinkError: Error, Equatable, Sendable {
   }
 }
 
-/// `wardroom://join?server=...&code=...`, the link in an invitation.
+/// `wardroom://join?server=...&code=...`, the link in an invitation, or `wardroom://setup?server=...&code=...`, the
+/// link the deploy script opens to set up the first owner.
 public struct JoinLink: Equatable, Sendable {
+  public enum Kind: Sendable, Equatable {
+    case join
+    case setUp
+  }
+
   public var server: ServerOrigin
   public var code: String
+  public var kind: Kind
 
-  public init(server: ServerOrigin, code: String) {
+  public init(server: ServerOrigin, code: String, kind: Kind = .join) {
     self.server = server
     self.code = code
+    self.kind = kind
   }
 
   public static func parse(_ url: URL) -> Result<JoinLink, JoinLinkError> {
-    guard url.scheme?.lowercased() == "wardroom", url.host()?.lowercased() == "join",
+    let kinds: [String: Kind] = ["join": .join, "setup": .setUp]
+    guard url.scheme?.lowercased() == "wardroom", let kind = url.host().flatMap({ kinds[$0.lowercased()] }),
       let items = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems,
       let server = items.first(where: { $0.name == "server" })?.value
     else { return .failure(.notJoinLink) }
-    let code = InvitationCode.normalize(items.first(where: { $0.name == "code" })?.value ?? "")
+    let raw = items.first(where: { $0.name == "code" })?.value ?? ""
+    // Setup codes are compared exactly, so only invitation codes are uppercased.
+    let code = kind == .join ? InvitationCode.normalize(raw) : raw.trimmingCharacters(in: .whitespacesAndNewlines)
     guard !code.isEmpty else { return .failure(.missingCode) }
-    return ServerOrigin.parse(server).map { JoinLink(server: $0, code: code) }.mapError { .server($0) }
+    return ServerOrigin.parse(server).map { JoinLink(server: $0, code: code, kind: kind) }.mapError { .server($0) }
   }
 }
 
