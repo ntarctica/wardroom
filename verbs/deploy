@@ -1,7 +1,8 @@
 #!/bin/sh
 # Deploy the Worker in hosted mode to the signed-in Cloudflare account, after verbs/check and verbs/contract.
 # On the first deploy, or with --new-setup-code (recovery after losing every owner device), generate a setup code,
-# store it as the WARDROOM_SETUP_CODE secret and print it once. The code and the URL are never written to a file.
+# store it as the WARDROOM_SETUP_CODE secret and hand it to the app as a wardroom://setup link: opened in Wardroom on
+# this Mac, or printed once where the app is not installed. The code and the URL are never written to a file.
 set -e
 . "$(dirname "$0")/lib/env.sh"
 
@@ -33,9 +34,15 @@ verbs/check
 verbs/contract
 
 # Captured, not tee'd to a file, so the URL stays out of the repository.
-if ! out=$(wrangler deploy --config "$config" 2>&1); then
+# No terminal on stdin, so wrangler fails instead of asking a question nobody sees in captured output.
+if ! out=$(wrangler deploy --config "$config" 2>&1 </dev/null); then
   printf '%s\n' "$out" >&2
-  echo "deploy: wrangler deploy failed" >&2
+  case "$out" in
+    *'register a workers.dev subdomain'*)
+      echo "deploy: this Cloudflare account has no workers.dev subdomain. Choose one in the dashboard under" \
+        "Workers & Pages > Your subdomain (it becomes part of the server address), then run verbs/deploy again." >&2 ;;
+    *) echo "deploy: wrangler deploy failed" >&2 ;;
+  esac
   exit 1
 fi
 printf '%s\n' "$out"
@@ -52,13 +59,26 @@ case "$secrets" in
 esac
 
 if $have_code && ! $new_code; then
-  echo "deploy: ok. The setup code is already set; verbs/deploy --new-setup-code replaces it."
+  echo "deploy: ok. The setup code is already set; verbs/deploy --new-setup-code replaces it and opens setup again."
   exit 0
 fi
 
 code=$(node -p "require('node:crypto').randomBytes(32).toString('base64url')")
 printf '%s' "$code" | wrangler secret put WARDROOM_SETUP_CODE --config "$config" >&2
 
+# The link goes to the app; the code is not printed when the app can take it.
+if [ -n "$url" ] && link=$(printf '%s' "$code" | node server/tools/setup-link.ts "$url"); then
+  if [ "$(uname)" = Darwin ] && open -Ra Wardroom 2>/dev/null && open "$link"; then
+    echo
+    echo "Opened Wardroom to finish setup. Enter your name and confirm $url to become its first owner."
+    echo "If Wardroom did not show the setup, update the app and run verbs/deploy --new-setup-code again."
+    exit 0
+  fi
+  echo
+  echo "Setup link: $link"
+  echo "Shown once and stored only as a Worker secret. Open it on a device with Wardroom: it makes whoever uses it an owner."
+  exit 0
+fi
 echo
 echo "Server:     ${url:-see the wrangler output above}"
 echo "Setup code: $code"

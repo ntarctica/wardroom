@@ -15,7 +15,7 @@ enum SettingsKey {
   let briefing: BriefingStore
   let contributor: ContributorStore
   let people: PeopleStore
-  /// An invitation link opened while the app runs, waiting for the person to confirm it.
+  /// An invitation or setup link opened while the app runs, waiting for the person to confirm it.
   var pendingJoin: JoinLink?
   var linkError: String?
 

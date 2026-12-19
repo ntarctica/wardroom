@@ -1,9 +1,10 @@
 #!/bin/sh
-# Fast gate: format, lint, types, unit tests. Swift package build and tests on macOS with Xcode.
+# Fast gate: format, lint, secret scan, types, unit tests. Swift package build and tests on macOS with Xcode.
 set -e
 . "$(dirname "$0")/lib/env.sh"
 verbs/fmt --check >/dev/null
 biome lint .
+node server/tools/secret-scan.ts
 worker_types
 tsc -p server/tsconfig.json
 tsc -p server/test/tsconfig.json

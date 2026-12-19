@@ -24,7 +24,7 @@ struct RootView: View {
       }
       .sheetFrame()
     }
-    .alert("Invitation Link", isPresented: linkErrorShown) {
+    .alert("Wardroom Link", isPresented: linkErrorShown) {
       Button("OK") { model.linkError = nil }
     } message: {
       Text(model.linkError ?? "")

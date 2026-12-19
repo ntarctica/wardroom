@@ -68,6 +68,22 @@ import Testing
     #expect(SignInRoute.link(in: "https://w.example.dev") == nil)
   }
 
+  @Test func pastedSetupLinkKeepsItsKindAndCase() throws {
+    let code = "Ab3d-_Ef6hIj9kLm2nOp5qRs8tUv1wXy4zAb3dEf6hI"
+    let link = try #require(SignInRoute.link(in: "wardroom://setup?server=https%3A%2F%2Fw.example.dev&code=\(code)"))
+    #expect(link.kind == .setUp)
+    #expect(link.code == code)
+    #expect(SignInRoute.resolve(server: link.server, code: link.code) == .success(.setUp(code: code)))
+  }
+
+  @Test func prefillHidesTheCodeOnlyForASetupLink() {
+    let code = "Ab3d-_Ef6hIj9kLm2nOp5qRs8tUv1wXy4zAb3dEf6hI"
+    let setUp = SignInPrefill(link: JoinLink(server: hosted, code: code, kind: .setUp))
+    #expect(setUp == SignInPrefill(server: "https://w.example.dev", code: code, hidesCode: true))
+    let join = SignInPrefill(link: JoinLink(server: hosted, code: "ABCD2345"))
+    #expect(join == SignInPrefill(server: "https://w.example.dev", code: "ABCD2345", hidesCode: false))
+  }
+
   @Test func codeFieldsShowExceptForALoopbackServerNotAskingForOne() throws {
     #expect(SignInRoute.expectsCode(server: hosted, codeExpected: false))
     #expect(SignInRoute.expectsCode(server: nil, codeExpected: false))

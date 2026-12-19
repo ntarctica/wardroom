@@ -217,7 +217,7 @@ Hosted mode only. One deployment serves one workspace. People are `owner` or `co
 | Device token | `wdd_` and 32 random bytes as base64url without padding (47 characters). | `Authorization: Bearer` on `/api/v1/*` |
 | Agent key | `wda_` and 32 random bytes as base64url without padding (47 characters). | `Authorization: Bearer` on `/mcp` |
 
-Codes, tokens and keys are stored only as SHA-256 hashes, so a token or key is shown once, when it is created. Each setup code works once: its hash is recorded when it is used. A new setup code works even when owners exist; that is how access is recovered after losing every owner device.
+Codes, tokens and keys are stored only as SHA-256 hashes, so a token or key is shown once, when it is created. Each setup code works once: its hash is recorded when it is used. A new setup code works even when owners exist; that is how access is recovered after losing every owner device. `verbs/deploy` hands a new setup code to the app as `wardroom://setup?server=...&code=...`, with the server's origin and the code as query parameters; the app keeps the code's case and does not display it.
 
 A device token is valid while the device and its person are not revoked. An agent key is valid while the key and the person who created it are not revoked.
 

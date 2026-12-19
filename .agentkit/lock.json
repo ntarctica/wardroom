@@ -63,10 +63,10 @@
     ".github/workflows/agentkit-policy.yml": "5ce7ef6ea5769f28e80ea289f1340113bbb26d05e5e69112bf61e24b92798dab",
     ".github/workflows/agentkit.yml": "6d4771871849d576337f93a6128ed35d836a88b608ad1803c3eadb46601904ae",
     ".vale.ini": "b546da9ecd32124697dbfa674b843d1dd4d691d0de5af0438ca0dbaaf6bd11f6",
-    "AGENTS.md": "4660447f6674355ed765b05602c9d450b1f13d8f7b7e5eb5ee05161ea776a256",
+    "AGENTS.md": "6987314a1667c42cb85f71ee38f77696633907636eeaaf1c24d04310aa999d1c",
     "CLAUDE.md": "5e9ea065653254e4cf740a859a7b0c4ecb0d3cf3a25b58a400e420c663ebe78d"
   },
-  "inputs": "a06647d84c4ee85c44a71b86631362bd629b46e8ecae84c6249e99f25bd6f93e",
+  "inputs": "0c8acb1d60274ce3dbb992c2da8d7f473ff388b62cac2b7da020a569b18c5f3b",
   "kit": {
     "sha": "9d36675594623f4470279b3e06bd1e3243e49378",
     "version": "0.1.0"
