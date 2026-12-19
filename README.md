@@ -1,3 +1,5 @@
+<p align="center"><img src="docs/icon.png" width="128" alt="The Wardroom icon: a round table with people and agents seated around it, one seat lit"></p>
+
 # Wardroom
 
 **Your agents do the work. You make the calls.**
@@ -33,7 +35,7 @@ Wardroom runs no AI of its own. Agents run in your own Claude Code or Codex and 
 
 ## Status
 
-Early. Runs on one Mac against a local server, with no sign-in. Hosting, notifications and invitations come next.
+Early. Runs on your own Cloudflare account, with sign-in and invitations, or locally on one Mac. Notifications come next.
 
 ## Run
 
@@ -57,6 +59,15 @@ For Codex, in `~/.codex/config.toml`:
 [mcp_servers.wardroom]
 url = "http://127.0.0.1:8787/mcp?agent=Codex"
 ```
+
+## Host
+
+```sh
+npx wrangler login
+verbs/deploy     # deploys the Worker to your account; the first deploy prints a one-time setup code
+```
+
+In the app, enter the Worker's address and the setup code to become the owner. Invite people and create agent keys from there.
 
 ## Test
 
