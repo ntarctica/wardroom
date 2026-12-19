@@ -29,6 +29,9 @@ struct JoinView: View {
   @State private var name = ""
   /// The code came from a setup link and is held without being shown. Cleared only by the person.
   @State private var codeHidden = false
+  /// The server text the hidden code came with. The code is dropped if the server changes, so it never reaches a
+  /// server the link did not name.
+  @State private var hiddenFor = ""
   /// The code fields are showing for a loopback server: it refused without credentials, or a code was entered.
   /// Stays set until the server changes, so the field being typed in never disappears.
   @State private var codeExpected = false
@@ -110,6 +113,10 @@ struct JoinView: View {
     .onChange(of: server) {
       codeExpected = false
       errorMessage = nil
+      if codeHidden, server != hiddenFor {
+        codeHidden = false
+        code = ""
+      }
     }
     .onChange(of: code) {
       // An error about the previous attempt no longer describes what is typed.
@@ -126,6 +133,7 @@ struct JoinView: View {
       server = prefill.server
       code = prefill.code
       codeHidden = prefill.hidesCode
+      hiddenFor = prefill.server
       #if os(macOS)
         // The first owner is usually the person deploying from this Mac.
         if link.kind == .setUp, name.isEmpty { name = NSFullUserName() }
@@ -143,7 +151,8 @@ struct JoinView: View {
 
   private var parsedServer: ServerOrigin? { try? ServerOrigin.parse(server).get() }
 
-  /// A code already entered always shows, so nothing hidden is sent.
+  /// A code already entered always shows (as a field, or as the setup-code row), and a hidden code is dropped when the
+  /// server changes, so no code goes anywhere the person did not see.
   private var showsCode: Bool {
     SignInRoute.expectsCode(server: parsedServer, codeExpected: codeExpected || !code.isEmpty)
   }

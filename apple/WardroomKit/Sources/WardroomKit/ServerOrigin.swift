@@ -87,12 +87,14 @@ public struct ServerOrigin: Hashable, Sendable, Codable, CustomStringConvertible
 public enum JoinLinkError: Error, Equatable, Sendable {
   case notJoinLink
   case missingCode
+  case invalidCode
   case server(ServerAddressError)
 
   public var message: String {
     switch self {
     case .notJoinLink: "This is not a Wardroom invitation or setup link."
     case .missingCode: "This link has no code."
+    case .invalidCode: "This link's code is not a setup code. Run verbs/deploy --new-setup-code for a new link."
     case .server(let error): error.message
     }
   }
@@ -119,6 +121,7 @@ public struct JoinLink: Equatable, Sendable {
   public static func parse(_ url: URL) -> Result<JoinLink, JoinLinkError> {
     let kinds: [String: Kind] = ["join": .join, "setup": .setUp]
     guard url.scheme?.lowercased() == "wardroom", let kind = url.host().flatMap({ kinds[$0.lowercased()] }),
+      url.path().isEmpty || url.path() == "/",
       let items = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems,
       let server = items.first(where: { $0.name == "server" })?.value
     else { return .failure(.notJoinLink) }
@@ -126,6 +129,9 @@ public struct JoinLink: Equatable, Sendable {
     // Setup codes are compared exactly, so only invitation codes are uppercased.
     let code = kind == .join ? InvitationCode.normalize(raw) : raw.trimmingCharacters(in: .whitespacesAndNewlines)
     guard !code.isEmpty else { return .failure(.missingCode) }
+    // The screen hides a setup link's code, so it must be one: a shorter code would route to join or to an error
+    // about a field the person cannot see.
+    if kind == .setUp, code.count < SignInRoute.minimumSetupLength { return .failure(.invalidCode) }
     return ServerOrigin.parse(server).map { JoinLink(server: $0, code: code, kind: kind) }.mapError { .server($0) }
   }
 }

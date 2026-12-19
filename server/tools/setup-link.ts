@@ -1,6 +1,7 @@
 // Builds the wardroom://setup link that verbs/deploy hands to the app. The code arrives on stdin, not as an argument,
 // so it never appears in the process list.
 import { readFileSync } from 'node:fs';
+import { pathToFileURL } from 'node:url';
 
 const loopbackHosts = new Set(['localhost', '127.0.0.1', '[::1]']);
 
@@ -14,7 +15,8 @@ export function setupLink(server: string, code: string): string {
   return `wardroom://setup?${query.toString().replaceAll('+', '%20')}`;
 }
 
-if (import.meta.main) {
+// Run as a script, not on import; `import.meta.main` is missing on older Node versions that run TypeScript.
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const server = process.argv[2];
   if (!server) {
     console.error('usage: node server/tools/setup-link.ts <server origin> < code');

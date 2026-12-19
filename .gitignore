@@ -4,12 +4,12 @@ node_modules
 .dev.vars*
 .env
 .env.*
+.envrc
 !.env.example
 !.dev.vars.example
 *.pem
 *.p8
 *.p12
-*.key
 *.mobileprovision
 server/dist/
 .build/

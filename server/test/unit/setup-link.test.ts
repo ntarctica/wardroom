@@ -16,6 +16,11 @@ test('characters with meaning in a URL survive a round trip', () => {
   assert.equal(link.searchParams.get('server'), 'https://w.example.dev');
 });
 
+test('a space is written as %20, not +, so Foundation reads the code back unchanged', () => {
+  const link = setupLink('https://w.example.dev', 'a b+c');
+  assert.ok(link.endsWith('code=a%20b%2Bc'), link);
+});
+
 test('only an https origin, or http to this device, is accepted', () => {
   assert.throws(() => setupLink('http://w.example.dev', 'code'));
   assert.throws(() => setupLink('not a url', 'code'));

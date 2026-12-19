@@ -98,6 +98,33 @@ import Testing
     }
   }
 
+  @Test func setupLinkNeedsASetupLengthCode() {
+    // A hidden code must be a setup code: an 8-character one would join as an invitation behind a "Set Up" screen.
+    for code in ["ABCD2345", String(repeating: "a", count: 21)] {
+      let url = URL(string: "wardroom://setup?server=https%3A%2F%2Fw.example.dev&code=\(code)")!
+      #expect(throws: JoinLinkError.invalidCode) { try JoinLink.parse(url).get() }
+    }
+  }
+
+  @Test func linkWithAPathIsRefused() {
+    let code = String(repeating: "a", count: 43)
+    #expect(throws: JoinLinkError.notJoinLink) {
+      try JoinLink.parse(URL(string: "wardroom://setup/x?server=https%3A%2F%2Fw.example.dev&code=\(code)")!).get()
+    }
+    let slash = URL(string: "wardroom://setup/?server=https%3A%2F%2Fw.example.dev&code=\(code)")!
+    #expect((try? JoinLink.parse(slash).get())?.kind == .setUp)
+  }
+
+  @Test func repeatedParametersTakeTheFirstValue() throws {
+    let first = "Ab3d-_Ef6hIj9kLm2nOp5qRs8tUv1wXy4zAb3dEf6hI"
+    let url = URL(
+      string: "wardroom://setup?server=https%3A%2F%2Fw.example.dev&code=\(first)"
+        + "&code=\(String(repeating: "b", count: 43))&server=https%3A%2F%2Fother.example.dev")!
+    let link = try JoinLink.parse(url).get()
+    #expect(link.server == AuthExamples.origin)
+    #expect(link.code == first)
+  }
+
   @Test func refusesPlainHTTPServer() {
     let url = URL(string: "wardroom://join?server=http%3A%2F%2Fw.example.dev&code=ABCD2345")!
     #expect(throws: JoinLinkError.server(.insecure)) { try JoinLink.parse(url).get() }

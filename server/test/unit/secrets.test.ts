@@ -1,6 +1,10 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { findSecrets } from '../../tools/secret-scan.ts';
+import { execFileSync } from 'node:child_process';
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { findSecrets, scanIndex } from '../../tools/secret-scan.ts';
 
 // Samples are assembled at run time, so this file itself never matches the scan.
 const token = (prefix: string, body: string) => `${prefix}_${body}`;
@@ -36,4 +40,39 @@ test('files that hold secrets by convention are found by name', () => {
 test('ordinary source is clean', () => {
   assert.deepEqual(findSecrets('server/src/credentials.ts', "const prefix = 'wdd_';"), []);
   assert.deepEqual(findSecrets('README.md', 'Bearer wda_...'), []);
+});
+
+test('a token glued to other text, or followed by a dash, is still found', () => {
+  for (const sample of [
+    `Bearer%20${token('wdd', real)}`,
+    `TOKEN_${token('wdd', real)}`,
+    `x${token('wda', real)}`,
+    `${token('wdd', real)}-`,
+  ]) {
+    assert.equal(findSecrets('a.ts', sample).length, 1, sample);
+  }
+});
+
+test('PGP private keys and .envrc files are found; Keynote files are not', () => {
+  assert.equal(findSecrets('k.asc', `-----${'BEGIN'} PGP PRIVATE KEY BLOCK-----`).length, 1);
+  assert.deepEqual(findSecrets('.envrc', ''), [{ path: '.envrc', rule: 'file type that holds secrets' }]);
+  assert.deepEqual(findSecrets('docs/Pitch.key', ''), []);
+});
+
+test('the scan reads what is staged, not the working copy, and skips no file for its size', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'secret-scan-'));
+  try {
+    const git = (...args: string[]) => execFileSync('git', args, { cwd: dir, encoding: 'utf8' });
+    git('init', '-q');
+    writeFileSync(join(dir, 'leak.ts'), `const t = "${token('wdd', real)}";\n`);
+    writeFileSync(join(dir, 'big.json'), `"${token('wda', real)}"${' '.repeat(2_100_000)}`);
+    git('add', 'leak.ts', 'big.json');
+    writeFileSync(join(dir, 'leak.ts'), 'const t = "";\n');
+    assert.deepEqual(scanIndex(dir), [
+      { path: 'big.json', rule: 'Wardroom device token or agent key' },
+      { path: 'leak.ts', rule: 'Wardroom device token or agent key' },
+    ]);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
 });
