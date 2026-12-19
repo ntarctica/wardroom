@@ -91,8 +91,8 @@ public enum JoinLinkError: Error, Equatable, Sendable {
 
   public var message: String {
     switch self {
-    case .notJoinLink: "This is not a Wardroom invitation link."
-    case .missingCode: "The invitation link has no code."
+    case .notJoinLink: "This is not a Wardroom invitation or setup link."
+    case .missingCode: "This link has no code."
     case .server(let error): error.message
     }
   }
