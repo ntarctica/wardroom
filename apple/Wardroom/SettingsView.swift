@@ -5,8 +5,6 @@ import WardroomKit
 struct SettingsView: View {
   @Environment(AppModel.self) private var model
   @AppStorage(SettingsKey.role) private var role = Role.owner
-  @State private var draftServer = ""
-  @State private var serverError: String?
   @State private var joining = false
   @State private var confirmingLeave = false
   @State private var invitation: Invitation?
@@ -23,14 +21,13 @@ struct SettingsView: View {
         }
       }
       Section {
-        Button("Join a Workspace…") { joining = true }
+        Button("Sign In to Another Server…") { joining = true }
       } footer: {
-        Text("Join or set up a hosted workspace, or use a local server. You confirm before anything is replaced.")
+        Text("Join a workspace, set one up, or use a server on this device. You confirm before anything is replaced.")
       }
     }
     .formStyle(.grouped)
     .navigationTitle("Settings")
-    .onAppear { draftServer = model.session.connection.origin?.displayHost ?? "" }
     .sheet(isPresented: $joining) {
       NavigationStack { JoinView(isSheet: true) }
         .sheetFrame()
@@ -73,20 +70,11 @@ struct SettingsView: View {
 
   @ViewBuilder private func local(_ origin: ServerOrigin) -> some View {
     Section {
-      TextField("Server", text: $draftServer, prompt: Text("localhost:8787"))
-        .textContentType(.URL)
-        .autocorrectionDisabled()
-        #if os(iOS)
-          .keyboardType(.URL)
-          .textInputAutocapitalization(.never)
-        #endif
-        .onSubmit(useServer)
-      Button("Use This Server", action: useServer)
-        .disabled(draftServer.trimmingCharacters(in: .whitespacesAndNewlines) == origin.displayHost)
+      LabeledContent("Server", value: origin.displayHost)
     } header: {
-      Text("Local server")
+      Text("Server")
     } footer: {
-      Text(serverError ?? "Local mode needs no sign-in and works only with a server on this device.")
+      Text("A server on this device needs no sign-in.")
     }
     Section {
       Picker("Role", selection: $role) {
@@ -98,17 +86,6 @@ struct SettingsView: View {
       Text("Role")
     } footer: {
       Text("Owners see the briefing. Contributors add ideas and answer questions for them.")
-    }
-  }
-
-  private func useServer() {
-    serverError = nil
-    switch ServerOrigin.parse(draftServer) {
-    case .failure(let error): serverError = error.message
-    case .success(let origin):
-      Task {
-        if case .failure(let failure) = await model.session.connectLocal(origin) { serverError = failure.message }
-      }
     }
   }
 

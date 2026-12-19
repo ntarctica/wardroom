@@ -5,19 +5,14 @@ import WardroomKit
   import UIKit
 #endif
 
-/// Sign-in: join a hosted workspace with an invitation code, set up a new one with the setup code, or use a server
-/// on this device. Shows the server's host and asks before joining or replacing a workspace.
+/// Sign-in: one screen for joining with an invitation code, setting up a new workspace with the setup code, or
+/// using a server on this device. The server and the code's shape decide which; it shows the server's host and asks
+/// before joining or replacing a workspace.
 struct JoinView: View {
-  enum Mode: String, CaseIterable, Identifiable {
-    case join, setup, local
-    var id: String { rawValue }
-    var title: String {
-      switch self {
-      case .join: "Join"
-      case .setup: "Set Up"
-      case .local: "Local"
-      }
-    }
+  /// The server and route submit chose. The request uses these, not whatever the fields hold when it runs.
+  struct Attempt: Equatable {
+    var origin: ServerOrigin
+    var route: SignInRoute
   }
 
   @Environment(AppModel.self) private var model
@@ -27,13 +22,13 @@ struct JoinView: View {
   /// In a sheet: close once signed in.
   var isSheet = false
 
-  @State private var mode = Mode.join
   @State private var server = ""
   @State private var code = ""
   @State private var name = ""
-  @State private var deviceLabel = DeviceName.current
-  @State private var localServer = "localhost:8787"
-  @State private var confirming: ServerOrigin?
+  /// The code fields are showing for a loopback server: it refused without credentials, or a code was entered.
+  /// Stays set until the server changes, so the field being typed in never disappears.
+  @State private var codeExpected = false
+  @State private var confirming: Attempt?
   @State private var errorMessage: String?
   @State private var working = false
 
@@ -45,15 +40,27 @@ struct JoinView: View {
         }
       }
       Section {
-        Picker("Mode", selection: $mode) {
-          ForEach(Mode.allCases) { Text($0.title).tag($0) }
-        }
-        .pickerStyle(.segmented)
-        .labelsHidden()
+        TextField("Server", text: $server, prompt: Text(verbatim: "https://wardroom.example.workers.dev"))
+          .addressField()
+      } header: {
+        Text("Server")
       } footer: {
-        Text(explanation)
+        Text(
+          showsCode
+            ? "Use the code or link an owner sent you, or the setup code from a new deployment."
+            : "A server on this device needs no sign-in.")
       }
-      fields
+      if showsCode {
+        Section {
+          TextField("Code", text: $code, prompt: Text("Invitation or setup code"))
+            .codeField()
+          TextField("Your name", text: $name)
+            .textContentType(.name)
+            .revealsOnFocus("join-submit", while: name)
+        } footer: {
+          Text("Your name is used when you're new to this workspace.")
+        }
+      }
       Section {
         Button(action: submit) {
           if working { ProgressView() } else { Text(buttonTitle) }
@@ -76,68 +83,53 @@ struct JoinView: View {
     }
     .confirmationDialog(
       confirmationTitle, isPresented: isConfirming, titleVisibility: .visible, presenting: confirming
-    ) { origin in
-      Button(confirmButton(origin)) {
-        Task { await register(origin) }
+    ) { attempt in
+      Button(confirmButton(attempt)) {
+        Task { await register(attempt) }
       }
       Button("Cancel", role: .cancel) {}
-    } message: { origin in
-      Text(confirmationMessage(origin))
+    } message: { attempt in
+      Text(confirmationMessage(attempt.origin))
+    }
+    .onChange(of: server) {
+      codeExpected = false
+      errorMessage = nil
+    }
+    .onChange(of: code) {
+      // An error about the previous attempt no longer describes what is typed.
+      errorMessage = nil
+      if let link = SignInRoute.link(in: code) {
+        server = link.server.description
+        code = link.code
+      }
+      if !code.isEmpty { codeExpected = true }
     }
     .onAppear {
       if let link {
-        mode = .join
         server = link.server.description
         code = link.code
       }
     }
   }
 
-  @ViewBuilder private var fields: some View {
-    switch mode {
-    case .join, .setup:
-      Section("Server") {
-        TextField("Server", text: $server, prompt: Text("https://wardroom.example.workers.dev"))
-          .addressField()
-      }
-      Section {
-        if mode == .join {
-          TextField("Invitation code", text: $code, prompt: Text("8 characters"))
-            .codeField(uppercase: true)
-        } else {
-          SecureField("Setup code", text: $code)
-            .codeField(uppercase: false)
-        }
-        TextField("Your name", text: $name)
-          .textContentType(.name)
-        TextField("This device", text: $deviceLabel)
-          .revealsOnFocus("join-submit", while: deviceLabel)
-      } footer: {
-        if mode == .join {
-          Text("Your name is used when you are invited as a new person. A code to add a device ignores it.")
-        }
-      }
-    case .local:
-      Section("Server on this device") {
-        TextField("Server", text: $localServer, prompt: Text("localhost:8787"))
-          .addressField()
-      }
-    }
+  private var parsedServer: ServerOrigin? { try? ServerOrigin.parse(server).get() }
+
+  /// A code already entered always shows, so nothing hidden is sent.
+  private var showsCode: Bool {
+    SignInRoute.expectsCode(server: parsedServer, codeExpected: codeExpected || !code.isEmpty)
   }
 
-  private var explanation: String {
-    switch mode {
-    case .join: "Join a workspace with the invitation code or link an owner sent you."
-    case .setup: "Create the first owner of a new workspace with the setup code from its deployment."
-    case .local: "Use a Wardroom server running on this device in local mode. No sign-in."
-    }
+  private var route: SignInRoute? {
+    guard let parsedServer else { return nil }
+    return try? SignInRoute.resolve(server: parsedServer, code: code, codeExpected: codeExpected).get()
   }
 
   private var buttonTitle: String {
-    switch mode {
+    switch route {
+    case .local: "Connect"
     case .join: "Join Workspace"
-    case .setup: "Set Up Workspace"
-    case .local: "Use Local Server"
+    case .setUp: "Set Up Workspace"
+    case nil: "Sign In"
     }
   }
 
@@ -147,18 +139,20 @@ struct JoinView: View {
 
   private var confirmationTitle: String {
     guard let confirming else { return "" }
-    switch mode {
-    case .join: return "Join the workspace at \(confirming.displayHost)?"
-    case .setup: return "Set up a workspace at \(confirming.displayHost)?"
-    case .local: return "Use the local server at \(confirming.displayHost)?"
+    let host = confirming.origin.displayHost
+    switch confirming.route {
+    case .join: return "Join the workspace at \(host)?"
+    case .setUp: return "Set up a workspace at \(host)?"
+    case .local: return "Use the server at \(host)?"
     }
   }
 
-  private func confirmButton(_ origin: ServerOrigin) -> String {
-    switch mode {
-    case .join: "Join \(origin.displayHost)"
-    case .setup: "Set Up at \(origin.displayHost)"
-    case .local: "Use \(origin.displayHost)"
+  private func confirmButton(_ attempt: Attempt) -> String {
+    let host = attempt.origin.displayHost
+    switch attempt.route {
+    case .join: return "Join \(host)"
+    case .setUp: return "Set Up at \(host)"
+    case .local: return "Use \(host)"
     }
   }
 
@@ -178,42 +172,48 @@ struct JoinView: View {
 
   private func submit() {
     errorMessage = nil
-    let text = mode == .local ? localServer : server
-    switch ServerOrigin.parse(text) {
+    let origin: ServerOrigin
+    switch ServerOrigin.parse(server) {
     case .failure(let error):
       errorMessage = error.message
-    case .success(let origin):
-      // Local mode has no workspace to join, but leaving a hosted one is confirmed like any replacement.
-      if mode == .local, model.session.connection.session == nil {
-        Task { await register(origin) }
+      return
+    case .success(let value):
+      origin = value
+    }
+    switch SignInRoute.resolve(server: origin, code: code, codeExpected: codeExpected) {
+    case .failure(let error):
+      errorMessage = error.message
+    case .success(let route):
+      let attempt = Attempt(origin: origin, route: route)
+      // A local server has no workspace to join, but leaving a hosted one is confirmed like any replacement.
+      if route == .local, model.session.connection.session == nil {
+        Task { await register(attempt) }
       } else {
-        confirming = origin
+        confirming = attempt
       }
     }
   }
 
-  private func register(_ origin: ServerOrigin) async {
+  private func register(_ attempt: Attempt) async {
     working = true
     defer { working = false }
-    let result: Result<Void, ActionFailure> =
-      switch mode {
-      case .join:
-        await model.session.join(server: origin, code: code, name: name, deviceLabel: deviceLabel).map { _ in }
-      case .setup:
-        await model.session.setUp(server: origin, code: code, name: name, deviceLabel: deviceLabel).map { _ in }
-      case .local:
-        await model.session.connectLocal(origin)
-      }
+    let result = await model.session.signIn(
+      server: attempt.origin, route: attempt.route, name: name, deviceLabel: DeviceName.current)
     switch result {
     case .success:
       model.pendingJoin = nil
       if isSheet { dismiss() }
     case .failure(let failure):
+      // The server field may have changed while the request ran; its result then describes another server.
+      guard parsedServer == attempt.origin else { return }
+      if failure.codeRequired { codeExpected = true }
       errorMessage = failure.message
     }
   }
 }
 
+/// The label People shows for this device. Without Apple's user-assigned-name entitlement, iOS reports a generic
+/// name such as "iPhone"; People also shows when each device was added and last seen.
 enum DeviceName {
   @MainActor static var current: String {
     #if os(iOS)
@@ -235,13 +235,13 @@ extension View {
       #endif
   }
 
-  /// Invitation codes are case-insensitive and shown uppercase; setup codes are compared exactly.
-  fileprivate func codeField(uppercase: Bool) -> some View {
+  /// No autocapitalization: setup codes are compared exactly. Invitation codes are case-insensitive either way.
+  fileprivate func codeField() -> some View {
     self
       .autocorrectionDisabled()
       .font(.body.monospaced())
       #if os(iOS)
-        .textInputAutocapitalization(uppercase ? .characters : .never)
+        .textInputAutocapitalization(.never)
       #endif
   }
 }
