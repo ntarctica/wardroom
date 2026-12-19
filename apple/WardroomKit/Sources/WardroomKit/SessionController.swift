@@ -190,7 +190,7 @@ public enum HomeScreen: Equatable, Sendable {
       _ = try await client.briefing()
     } catch {
       if error.code == .unauthorized {
-        return .failure(ActionFailure(message: "This server needs an invitation. Join it with a code."))
+        return .failure(ActionFailure(message: "This server needs a code to sign in.", codeRequired: true))
       }
       return .failure(ActionFailure(message: error.message(baseURL: origin.url)))
     }

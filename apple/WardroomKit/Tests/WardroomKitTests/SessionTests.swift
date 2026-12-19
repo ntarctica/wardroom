@@ -263,6 +263,62 @@ final class RefusingSecretStore: SecretStore, @unchecked Sendable {
     #expect(controller.connection == .signedOut)
   }
 
+  @Test func loopbackServerThatNeedsCredentialsAsksForACode() async {
+    let controller = makeController()
+    await transport.enqueue(401, AuthExamples.unauthorized)
+    let result = await controller.connectLocal(local)
+    guard case .failure(let failure) = result else {
+      Issue.record("expected a failure")
+      return
+    }
+    #expect(failure.codeRequired)
+    #expect(failure.message == "This server needs a code to sign in.")
+    #expect(controller.connection == .signedOut)
+  }
+
+  @Test func unreachableLoopbackServerDoesNotAskForACode() async {
+    let controller = SessionController(
+      secrets: secrets, defaults: defaults,
+      keyring: DeviceKeyring(secrets: secrets, authenticator: auth, useSecureEnclave: false),
+      transport: UnreachableTransport())
+    guard case .failure(let failure) = await controller.connectLocal(local) else {
+      Issue.record("expected a failure")
+      return
+    }
+    #expect(!failure.codeRequired)
+  }
+
+  @Test func signInJoinSendsTheJoinRequest() async throws {
+    let controller = makeController()
+    await transport.enqueue(200, AuthExamples.session())
+    try await controller.signIn(
+      server: AuthExamples.origin, route: .join(code: "ABCD2345"), name: "Sam", deviceLabel: "Phone"
+    ).get()
+    #expect(await transport.paths() == ["POST /api/v1/join"])
+    let body = try jsonBody(try #require(await transport.requests.first))
+    #expect(body["code"] as? String == "ABCD2345")
+    #expect(controller.connection.session?.origin == AuthExamples.origin)
+  }
+
+  @Test func signInSetUpSendsTheSetupRequest() async throws {
+    let controller = makeController()
+    await transport.enqueue(200, AuthExamples.session())
+    let code = "Ab3dEf6hIj9kLm2nOp5qRs8tUv1wXy4z-_Ab3dEf6hI"
+    try await controller.signIn(
+      server: AuthExamples.origin, route: .setUp(code: code), name: "Sam", deviceLabel: "Phone"
+    ).get()
+    #expect(await transport.paths() == ["POST /api/v1/setup"])
+    let body = try jsonBody(try #require(await transport.requests.first))
+    #expect(body["code"] as? String == code)
+  }
+
+  @Test func signInLocalConnectsWithoutCredentials() async throws {
+    let controller = makeController()
+    await transport.enqueue(200, Examples.emptyBriefing)
+    try await controller.signIn(server: local, route: .local, name: "", deviceLabel: "").get()
+    #expect(controller.connection == .local(local))
+  }
+
   @Test func changingToLocalClearsTheHostedSession() async throws {
     let controller = makeController()
     _ = try await join(controller)

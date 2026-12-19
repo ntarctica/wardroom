@@ -4,6 +4,13 @@ import Observation
 /// Why an action was not sent or did not succeed, as a sentence for the person.
 public struct ActionFailure: Error, Equatable, Sendable {
   public var message: String
+  /// The server refused a sign-in without credentials; the sign-in screen then asks for a code.
+  public var codeRequired = false
+
+  public init(message: String, codeRequired: Bool = false) {
+    self.message = message
+    self.codeRequired = codeRequired
+  }
 }
 
 /// Answers an ask. Any answer not known to be low risk is sent only after the device owner authenticates, so a
