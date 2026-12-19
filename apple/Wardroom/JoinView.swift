@@ -25,7 +25,6 @@ struct JoinView: View {
   @State private var server = ""
   @State private var code = ""
   @State private var name = ""
-  @State private var deviceLabel = DeviceName.current
   /// The code fields are showing for a loopback server: it refused without credentials, or a code was entered.
   /// Stays set until the server changes, so the field being typed in never disappears.
   @State private var codeExpected = false
@@ -57,8 +56,7 @@ struct JoinView: View {
             .codeField()
           TextField("Your name", text: $name)
             .textContentType(.name)
-          TextField("This device", text: $deviceLabel)
-            .revealsOnFocus("join-submit", while: deviceLabel)
+            .revealsOnFocus("join-submit", while: name)
         } footer: {
           Text("Your name is used when you're new to this workspace.")
         }
@@ -200,7 +198,7 @@ struct JoinView: View {
     working = true
     defer { working = false }
     let result = await model.session.signIn(
-      server: attempt.origin, route: attempt.route, name: name, deviceLabel: deviceLabel)
+      server: attempt.origin, route: attempt.route, name: name, deviceLabel: DeviceName.current)
     switch result {
     case .success:
       model.pendingJoin = nil
@@ -214,6 +212,8 @@ struct JoinView: View {
   }
 }
 
+/// The label People shows for this device. Without Apple's user-assigned-name entitlement, iOS reports a generic
+/// name such as "iPhone"; People also shows when each device was added and last seen.
 enum DeviceName {
   @MainActor static var current: String {
     #if os(iOS)
