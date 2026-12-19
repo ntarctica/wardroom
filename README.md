@@ -64,10 +64,10 @@ url = "http://127.0.0.1:8787/mcp?agent=Codex"
 
 ```sh
 npx wrangler login
-verbs/deploy     # deploys the Worker to your account; the first deploy prints a one-time setup code
+verbs/deploy     # deploys the Worker to your account and opens Wardroom to finish setup
 ```
 
-In the app, enter the Worker's address and the setup code to become the owner. Invite people and create agent keys from there.
+The first deploy makes a one-time setup code and hands it to Wardroom on this Mac: enter your name and confirm the server to become its owner. Without the app on this Mac, it prints a setup link to open on a device that has it. Add your other devices, invite people and create agent keys from the app.
 
 ## Test
 

@@ -1,7 +1,16 @@
 .DS_Store
 node_modules
 .wrangler/
-.dev.vars
+.dev.vars*
+.env
+.env.*
+!.env.example
+!.dev.vars.example
+*.pem
+*.p8
+*.p12
+*.key
+*.mobileprovision
 server/dist/
 .build/
 .swiftpm/
